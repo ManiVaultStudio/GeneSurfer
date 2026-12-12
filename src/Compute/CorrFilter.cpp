@@ -4,6 +4,7 @@
 #include "graphics/Vector3f.h"
 
 #include <numeric>
+#include <cstdint>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -21,12 +22,12 @@ namespace
     }
 
     void normalizeWeightMatrix(std::vector<std::vector<float>>& weight) {
-        int N = weight.size();
-//#pragma omp parallel for
-        for (int i = 0; i < N; i++) {
+        const auto N = static_cast<std::int64_t>(weight.size());
+#pragma omp parallel for schedule(static) if(N > 128)
+        for (std::int64_t i = 0; i < N; i++) {
             float row_sum = std::accumulate(weight[i].begin(), weight[i].end(), 0.0f);
             if (row_sum != 0) {
-                for (int j = 0; j < N; j++) {
+                for (std::int64_t j = 0; j < N; j++) {
                     weight[i][j] /= row_sum;
                 }
             }
@@ -277,11 +278,13 @@ namespace corrFilter
 
     std::vector<std::vector<float>> Moran::computeWeightMatrix(const std::vector<float>& xCoordinates, const std::vector<float>& yCoordinates)
     { // 2D
-        size_t N = xCoordinates.size();
-        std::vector<std::vector<float>> weightMatrix(N, std::vector<float>(N, 0.0f));
+        const auto pointCount = xCoordinates.size();
+        const auto N = static_cast<std::int64_t>(pointCount);
+        std::vector<std::vector<float>> weightMatrix(pointCount, std::vector<float>(pointCount, 0.0f));
 
-        for (int i = 0; i < N; i++) {
-            for (int j = 0; j < N; j++) {
+        #pragma omp parallel for schedule(static) if(N > 128)
+        for (std::int64_t i = 0; i < N; i++) {
+            for (std::int64_t j = 0; j < N; j++) {
                 if (i != j) { // Avoid self-loops
                     //float dist = euclideanDistance(xCoordinates[i], yCoordinates[i], xCoordinates[j], yCoordinates[j]);
                     float dist = sqrt((xCoordinates[i] - xCoordinates[j]) * (xCoordinates[i] - xCoordinates[j]) + (yCoordinates[i] - yCoordinates[j]) * (yCoordinates[i] - yCoordinates[j]));
@@ -292,20 +295,20 @@ namespace corrFilter
             }
         }
 
-        std::vector<std::vector<float>> normWeightMatrix = weightMatrix;
-        normalizeWeightMatrix(normWeightMatrix);
+        normalizeWeightMatrix(weightMatrix);
 
-        return normWeightMatrix;
+        return weightMatrix;
     }
 
     std::vector<std::vector<float>> Moran::computeWeightMatrix(const std::vector<float>& xCoordinates, const std::vector<float>& yCoordinates, const std::vector<float>& zCoordinates)
     { // 3D
-        size_t N = xCoordinates.size();
-        std::vector<std::vector<float>> weightMatrix(N, std::vector<float>(N, 0.0f));
+        const auto pointCount = xCoordinates.size();
+        const auto N = static_cast<std::int64_t>(pointCount);
+        std::vector<std::vector<float>> weightMatrix(pointCount, std::vector<float>(pointCount, 0.0f));
 
-        //#pragma omp parallel for
-        for (int i = 0; i < N; i++) {
-            for (int j = 0; j < N; j++) {
+        #pragma omp parallel for schedule(static) if(N > 128)
+        for (std::int64_t i = 0; i < N; i++) {
+            for (std::int64_t j = 0; j < N; j++) {
                 if (i != j) { // Avoid self-loops
                     //float dist = euclideanDistance3D(xCoordinates[i], yCoordinates[i], zCoordinates[i], xCoordinates[j], yCoordinates[j], zCoordinates[j]);
                     float dist = sqrt((xCoordinates[i] - xCoordinates[j]) * (xCoordinates[i] - xCoordinates[j]) + (yCoordinates[i] - yCoordinates[j]) * (yCoordinates[i] - yCoordinates[j]) + (zCoordinates[i] - zCoordinates[j]) * (zCoordinates[i] - zCoordinates[j]));
@@ -316,38 +319,41 @@ namespace corrFilter
             }
         }
 
-        std::vector<std::vector<float>> normWeightMatrix = weightMatrix;
-        normalizeWeightMatrix(normWeightMatrix);
+        normalizeWeightMatrix(weightMatrix);
 
-        return normWeightMatrix;
+        return weightMatrix;
     }
 
     void Moran::moranParameters(const std::vector<std::vector<float>>& weight, float& W, float& S1, float& S2, float& S4, float& S5)
     {
-        size_t N = weight.size();// number of spatial units indexed by i and j
+        const auto N = weight.size();// number of spatial units indexed by i and j
+        const auto rowCount = static_cast<std::int64_t>(N);
 
-        W = 0.0f; // sum of weights
-        S1 = 0.0f;
-        S2 = 0.0f;
+        float totalWeight = 0.0f;
+        float totalS1 = 0.0f;
+        float totalS2 = 0.0f;
 
-        for (size_t i = 0; i < N; ++i) {
+#pragma omp parallel for reduction(+:totalWeight,totalS1,totalS2) schedule(static) if(rowCount > 128)
+        for (std::int64_t i = 0; i < rowCount; ++i) {
             float rs = 0.0f;
             float cs = 0.0f;
 
             for (size_t j = 0; j < N; ++j) {
-                W += weight[i][j];
+                totalWeight += weight[i][j];
 
                 // for S1
                 float S1Temp = weight[i][j] + weight[j][i];
-                S1 += S1Temp * S1Temp;
+                totalS1 += S1Temp * S1Temp;
 
                 // for S2
                 rs += weight[i][j];
                 cs += weight[j][i];
             }
-            S2 += std::pow((rs + cs), 2); // or S2 += (rs + cs) * (rs + cs);
+            totalS2 += std::pow((rs + cs), 2); // or S2 += (rs + cs) * (rs + cs);
         }
-        S1 = S1 / 2;
+        W = totalWeight;
+        S1 = totalS1 / 2;
+        S2 = totalS2;
         float Wsq = W * W;
         float Nsq = N * N;
         S4 = (Nsq - 3 * N + 3) * S1 - N * S2 + 3 * Wsq;

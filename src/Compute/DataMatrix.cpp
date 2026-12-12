@@ -1,4 +1,5 @@
 #include "DataMatrix.h"
+#include "../StreamedPointData.h"
 
 #include "PointData/DimensionsPickerAction.h"
 
@@ -20,13 +21,12 @@ void convertToEigenMatrix(mv::Dataset<Points> dataset, mv::Dataset<Points> sourc
     DataMatrix fullDataMatrix;
     fullDataMatrix.resize(numPoints, numEnabledDims);
 
-#pragma omp parallel for
     for (int d = 0; d < enabledDimensions.size(); d++)
     {
         int dim = enabledDimensions[d];
 
         std::vector<float> dimData;
-        sourceDataset->extractDataForDimension(dimData, dim);
+        plugin_point_streaming::copyColumn(sourceDataset, dimData, dim);
         for (int i = 0; i < numPoints; i++)
             fullDataMatrix(i, d) = dimData[i];
     }
@@ -66,13 +66,12 @@ void convertToEigenMatrixProjection(mv::Dataset<Points> dataset, DataMatrix& dat
     DataMatrix fullDataMatrix;
     fullDataMatrix.resize(numPointsOfFull, numEnabledDims);
 
-#pragma omp parallel for
     for (int d = 0; d < numEnabledDims; d++)
     {
         int dim = enabledDimensions[d];
 
         std::vector<float> dimData;
-        fullDataset->extractDataForDimension(dimData, dim);
+        plugin_point_streaming::copyColumn(fullDataset, dimData, dim);
         for (int i = 0; i < numPointsOfFull; i++)
             fullDataMatrix(i, d) = dimData[i];
     }

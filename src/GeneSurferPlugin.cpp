@@ -1,4 +1,5 @@
 #include "GeneSurferPlugin.h"
+#include "StreamedPointData.h"
 
 #include "ChartWidget.h"
 #include "ScatterView.h"
@@ -882,7 +883,7 @@ void GeneSurferPlugin::updateSelection()
         {
             updateMappedDatasets();
         }
-        _mappedRNAonSpatialDataset->extractDataForDimension(dimSpatial, 0);
+        plugin_point_streaming::copyColumn(_mappedRNAonSpatialDataset, dimSpatial, 0);
         _queryDimensionForATACRNA = _mappedRNAonSpatialDataset->getDimensionNames()[0];
         _seedDimensionLabel->setText("Seed: " + _queryDimensionForATACRNA);
 
@@ -923,7 +924,7 @@ void GeneSurferPlugin::updateSelection()
             updateMappedDatasets();
             return;
         }
-        _mappedATAConSpatialDataset->extractDataForDimension(dimSpatial, 0);
+        plugin_point_streaming::copyColumn(_mappedATAConSpatialDataset, dimSpatial, 0);
         _queryDimensionForATACRNA = _mappedATAConSpatialDataset->getDimensionNames()[0];
         _seedDimensionLabel->setText("Seed: " + _queryDimensionForATACRNA);
 

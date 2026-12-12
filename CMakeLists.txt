@@ -40,6 +40,7 @@ endif()
 set(PLUGIN
     src/GeneSurferPlugin.h
     src/GeneSurferPlugin.cpp
+    src/StreamedPointData.h
     src/ChartWidget.h
     src/ChartWidget.cpp
 	src/ScatterView.h

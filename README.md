@@ -1,21 +1,38 @@
 # GeneSurfer
 
-GeneSurfer is an interactive interface for exploring localized transcriptome-wide gene co-expression patterns in the 3D spatial domain.
+GeneSurfer is a ManiVault view used in the ATAC viewer workflow to explore ATAC peaks and associated RNA features across spatial point data. It supports point selection, section or cluster masks, and cross-modal feature filtering.
 
-This software is described in [**GeneSurfer Enables Transcriptome-wide Exploration and Annotation of Gene Co-expression Modules in 3D Spatial Transcriptomics Data**](https://doi.org/10.1016/j.isci.2025.112713).
+## How it works
 
-## Installation
-GeneSurfer is built as a plug-in for the ManiVault application building system. For more information about ManiVault Studio, see [**ManiVault**](https://www.manivault.studio/).
+Load a spatial point dataset for the locations and selections, then provide the mapped RNA and ATAC point datasets and the average-expression and cluster-label data used by the single-cell workflow. GeneSurfer uses the spatial selection and cluster labels to calculate feature summaries and show a ranked feature chart.
 
-The installer of this software which includes the GeneSurfer plugin can be downloaded [**here**](https://osf.io/n2k6m). After installation, the projects used in this paper are listed on the application's start page. Users can select a project, after which the corresponding file will be automatically downloaded and loaded.
+In **RNA to ATAC** mode, a mapped RNA gene is the seed used to rank correlated ATAC features. In **ATAC to RNA** mode, a mapped ATAC peak is used to rank correlated RNA features. The cross-modal modes use the mapped datasets named `Mapped RNA dataset` and `Mapped ATAC dataset` in the ManiVault session. The **Diff** mode filters features by their expression difference across the selected groups.
 
-Currently, only a Windows installer is provided, Linux and Mac will follow in the coming period.
+GeneSurfer works alongside [ATACViewPlugin](https://github.com/ManiVaultStudio/ATACViewPlugin), which projects selected ATAC or RNA components onto spatial points. Background on GeneSurfer's spatial transcriptomics methods is available in the [GeneSurfer paper](https://doi.org/10.1016/j.isci.2025.112713); example projects and data are available from the [OSF repository](https://osf.io/eg97r/) and its [project wiki](https://osf.io/eg97r/wiki/).
 
-## Example Projects and Data
-Our main analysis and figures in the paper are demonstrated using the Allen Brain Cell Atlas (ABC Atlas)[1]. A minimum of 16GB memory is required, 32GB+ recommended.
+## Follow the implementation
 
-To demonstrate GeneSurfer's general applicability, we also tested it on datasets from other spatial transcriptomics platforms. All data files and project files are available via [**our OSF repository**](https://osf.io/eg97r/). For detailed descriptions of the files and guidance on usage, please refer to the [**OSF project wiki**](https://osf.io/eg97r/wiki/).
+- [`src/GeneSurferPlugin.cpp`](src/GeneSurferPlugin.cpp): spatial selections and cross-modal mapped-dataset workflow.
+- [`src/Compute/CorrFilter.cpp`](src/Compute/CorrFilter.cpp): feature-difference and RNA/ATAC correlation calculations.
+- [`src/Compute/DataMatrix.cpp`](src/Compute/DataMatrix.cpp): streamed point-data reads for analysis matrices.
+- [`src/Compute/DataSubset.cpp`](src/Compute/DataSubset.cpp): flood-fill and spatial subset handling.
+- [`src/Actions/SettingsAction.cpp`](src/Actions/SettingsAction.cpp): dataset and analysis controls.
+- [`PluginInfo.json`](PluginInfo.json): ManiVault plugin metadata and declared dependency.
+- [`CMakeLists.txt`](CMakeLists.txt): build and installation configuration.
 
-### Data source
-[1] Yao, Z., van Velthoven, C.T.J., Kunst, M. et al. A high-resolution transcriptomic and spatial atlas of cell types in the whole mouse brain. Nature 624, 317–332 (2023). https://doi.org/10.1038/s41586-023-06812-z
+## Build
 
+Build with CMake 3.22 or newer in a ManiVault development environment with Qt 6 Widgets, WebEngineWidgets, OpenGL, and OpenGLWidgets, plus ManiVault Core, PointData, and ClusterData. The target uses C++20. OpenMP is used when available; Eigen and fastcluster sources are included in the repository.
+
+```powershell
+cmake -S . -B build -DManiVault_INSTALL_DIR="C:/Path/To/ManiVault"
+cmake --build build --config Release
+```
+
+## Build and test
+
+This repository does not currently configure an automated test target.
+
+## License
+
+GeneSurfer is distributed under the GNU Lesser General Public License, version 3. See [LICENSE.txt](LICENSE.txt).

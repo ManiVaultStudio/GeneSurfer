@@ -1,4 +1,5 @@
 #include "DataSubset.h"
+#include "../StreamedPointData.h"
 
 #include <set>
 
@@ -39,7 +40,7 @@ void DataSubset::processFloodFillDataset(mv::Dataset<Points> floodFillDataset, s
 {
     // get flood fill nodes from the core
     std::vector<float> floodNodesWave(floodFillDataset->getNumPoints());
-    floodFillDataset->populateDataForDimensions < std::vector<float>, std::vector<float>>(floodNodesWave, { 0 });
+    plugin_point_streaming::copyColumn(floodFillDataset, floodNodesWave, 0);
     //qDebug() << "DataSubset::processFloodFillDataset(): floodNodesWave size: " << floodNodesWave.size();
 
     // process the selected flood-fill 
