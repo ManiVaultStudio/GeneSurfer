@@ -1,5 +1,5 @@
 #include "DataSubset.h"
-#include "../StreamedPointData.h"
+#include <ManiVaultStudio/StreamedPointData.h>
 
 #include <set>
 
@@ -40,7 +40,7 @@ void DataSubset::processFloodFillDataset(mv::Dataset<Points> floodFillDataset, s
 {
     // get flood fill nodes from the core
     std::vector<float> floodNodesWave(floodFillDataset->getNumPoints());
-    plugin_point_streaming::copyColumn(floodFillDataset, floodNodesWave, 0);
+    mv::streamed_point_data::copyColumn(floodFillDataset, floodNodesWave, 0);
     //qDebug() << "DataSubset::processFloodFillDataset(): floodNodesWave size: " << floodNodesWave.size();
 
     // process the selected flood-fill 

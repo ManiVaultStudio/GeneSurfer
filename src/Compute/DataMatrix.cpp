@@ -1,5 +1,5 @@
 #include "DataMatrix.h"
-#include "../StreamedPointData.h"
+#include <ManiVaultStudio/StreamedPointData.h>
 
 #include "PointData/DimensionsPickerAction.h"
 
@@ -26,7 +26,7 @@ void convertToEigenMatrix(mv::Dataset<Points> dataset, mv::Dataset<Points> sourc
         int dim = enabledDimensions[d];
 
         std::vector<float> dimData;
-        plugin_point_streaming::copyColumn(sourceDataset, dimData, dim);
+        mv::streamed_point_data::copyColumn(sourceDataset, dimData, dim);
         for (int i = 0; i < numPoints; i++)
             fullDataMatrix(i, d) = dimData[i];
     }
@@ -71,7 +71,7 @@ void convertToEigenMatrixProjection(mv::Dataset<Points> dataset, DataMatrix& dat
         int dim = enabledDimensions[d];
 
         std::vector<float> dimData;
-        plugin_point_streaming::copyColumn(fullDataset, dimData, dim);
+        mv::streamed_point_data::copyColumn(fullDataset, dimData, dim);
         for (int i = 0; i < numPointsOfFull; i++)
             fullDataMatrix(i, d) = dimData[i];
     }
