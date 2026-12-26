@@ -6,7 +6,6 @@
 
 #include <util/Serialization.h>
 #include <DatasetsMimeData.h>
-#include <util/Serialization.h>
 
 #include <vector>
 #include <random>
@@ -35,7 +34,6 @@
 #include <string>
 
 #include <chrono>
-
 
 Q_PLUGIN_METADATA(IID "nl.BioVault.GeneSurferPlugin")
 
@@ -254,7 +252,6 @@ void GeneSurferPlugin::init()
     connect(&_positionDataset, &Dataset<Points>::changed, this, &GeneSurferPlugin::positionDatasetChanged);
 
     // update data when data set changed
-    //connect(&_positionDataset, &Dataset<Points>::dataChanged, this, &GeneSurferPlugin::convertDataAndUpdateChart);
 
     // Update the selection from JS
     connect(&_chartWidget->getCommunicationObject(), &ChartCommObject::passSelectionToCore, this, &GeneSurferPlugin::publishSelection);
@@ -264,9 +261,7 @@ void GeneSurferPlugin::init()
 
         // update flag for point selection
         _selectedByFlood = true;
-        //qDebug() << "_selectedByFlood = true";
 
-        //qDebug() << ">>>>>GeneSurferPlugin::_floodFillDataset::dataChanged";
         if (!_sliceDataset.isValid()) {
             _computeSubset.updateFloodFill(_floodFillDataset, _numPoints, _sortedFloodIndices, _sortedWaveNumbers, _isFloodIndex);
         }
@@ -286,16 +281,13 @@ void GeneSurferPlugin::init()
 
         // update flag for point selection
         _selectedByFlood = false;
-        //qDebug() << "_selectedByFlood = false";
 
         if (!_sliceDataset.isValid())
         {
-            //qDebug() << "Before computeSubset 2D";
             _computeSubset.updateSelectedData(_positionDataset, selection, _sortedFloodIndices, _sortedWaveNumbers, _isFloodIndex);
         }
         else
         {
-            //qDebug() << "Before computeSubset 3D";
             _computeSubset.updateSelectedData(_positionDataset, selection, _onSliceIndices, _sortedFloodIndices, _sortedWaveNumbers, _isFloodIndex, _isFloodOnSlice, _onSliceFloodIndices);
             // TODO check if _onSliceFloodIndices is needed
         }
@@ -373,7 +365,7 @@ void GeneSurferPlugin::convertDataAndUpdateChart()
     std::vector<std::pair<QString, float>> filteredAndSortedGenes;
 
     for (size_t i = 0; i < _enabledDimNames.size(); ++i) {
-        if (_dimNameToClusterLabel.find(_enabledDimNames[i]) != _dimNameToClusterLabel.end()) {
+        if (i < _corrGeneVector.size() && _dimNameToClusterLabel.find(_enabledDimNames[i]) != _dimNameToClusterLabel.end()) {
             filteredAndSortedGenes.emplace_back(_enabledDimNames[i], _corrGeneVector[i]);
         }
     }
@@ -407,7 +399,8 @@ void GeneSurferPlugin::convertDataAndUpdateChart()
         payloadMap["FilterType"] = "Others";
 
     // automatically update scalars to the top dimension
-    publishSelection(filteredAndSortedGenes.back().first);
+    if (!filteredAndSortedGenes.empty())
+        publishSelection(filteredAndSortedGenes.back().first);
 
     qDebug() << "GeneSurferPlugin::convertDataAndUpdateChart: Send data from Qt cpp to D3 js";
     emit _chartWidget->getCommunicationObject().qt_js_setDataAndPlotInJS(payloadMap);
@@ -418,7 +411,7 @@ void GeneSurferPlugin::saveDataToCsvAction()
     // Prepare the sorted list - FIXME: duplicate code with convertDataAndUpdateChart()
     std::vector<std::pair<QString, float>> filteredAndSortedGenes;
     for (size_t i = 0; i < _enabledDimNames.size(); ++i) {
-        if (_dimNameToClusterLabel.find(_enabledDimNames[i]) != _dimNameToClusterLabel.end()) {
+        if (i < _corrGeneVector.size() && _dimNameToClusterLabel.find(_enabledDimNames[i]) != _dimNameToClusterLabel.end()) {
             filteredAndSortedGenes.emplace_back(_enabledDimNames[i], _corrGeneVector[i]);
         }
     }
@@ -552,28 +545,18 @@ QString GeneSurferPlugin::getCurrentDataSetID() const
 
 void GeneSurferPlugin::updateFloodFillDataset()
 {
-    bool floodFillDatasetFound = false;
-
-    // read floodFillData from data hierarchy
-    for (const auto& data : mv::data().getAllDatasets())
-    {
-        if (data->getGuiName() == "allFloodNodesIndices") {
-            _floodFillDataset = data;
-            floodFillDatasetFound = true;
+    // Flood-fill data is optional. Revert to ordinary point selection when absent.
+    Dataset<Points> floodFill;
+    for (const auto& data : mv::data().getAllDatasets()) {
+        if (data->getDataType() == PointType && data->getGuiName() == "allFloodNodesIndices") {
+            floodFill = data;
             break;
         }
     }
 
-    if (!floodFillDatasetFound) {
-        qDebug() << "Warning: No floodFillDataset named allFloodNodesIndices found!";
-        return;
-    }
-
-    //qDebug() << "GeneSurferPlugin::updateFloodFillDataset: dataSets size: " << _floodFillDataset->getNumPoints();
-
-    if (_floodFillDataset->getNumPoints() == 0)
-    {
-        qDebug() << "Warning: No data in floodFillDataset named allFloodNodesIndices!";
+    _floodFillDataset = floodFill;
+    if (!_floodFillDataset.isValid() || _floodFillDataset->getNumPoints() == 0) {
+        _selectedByFlood = false;
         return;
     }
 
@@ -674,7 +657,6 @@ void GeneSurferPlugin::computeAvgExpression() {
         _clusterAliasToRowMap[_clusterNamesAvgExpr[i]] = i;
     }
 
-
     // Create and store the dataset
     if (!_avgExprDataset.isValid()) {
         _avgExprDataset = mv::data().createDataset<Points>("Points", "avgExprDataset");
@@ -713,6 +695,38 @@ void GeneSurferPlugin::loadAvgExpression() {
     qDebug() << "load AvgExpression finished ";
 }
 
+namespace {
+std::size_t mapClusterLabels(const QVector<Cluster>& clusters, const std::vector<QString>& names,
+                             std::size_t numPoints, std::vector<QString>& labels, Eigen::VectorXf& counts)
+{
+    std::unordered_map<QString, const Cluster*> byName;
+    byName.reserve(clusters.size());
+    for (const auto& cluster : clusters)
+        byName.emplace(cluster.getName(), &cluster);
+
+    labels.assign(numPoints, QString{});
+    counts.setZero(names.size());
+    std::size_t missing = 0;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const auto found = byName.find(names[i]);
+        if (found == byName.end()) {
+            ++missing;
+            continue;
+        }
+
+        std::size_t count = 0;
+        for (auto index : found->second->getIndices()) {
+            if (index < labels.size()) {
+                labels[index] = names[i];
+                ++count;
+            }
+        }
+        counts[i] = static_cast<float>(count);
+    }
+    return missing;
+}
+}
+
 void GeneSurferPlugin::loadLabelsFromSTDataset() {
     // this is loading label from ST dataset!!!
     // Different from loading from singlecell datset!!!
@@ -737,45 +751,8 @@ void GeneSurferPlugin::loadLabelsFromSTDataset() {
         }
     }
 
-    QVector<Cluster> labelClusters = labelDataset->getClusters();
-
-    qDebug() << "GeneSurferPlugin::loadLabelsFromSTDataset(): labelClusters size: " << labelClusters.size();
-
-    // add weighting for each cluster of whole data
-    _countsAll.resize(_clusterNamesAvgExpr.size()); // number of clusters in SC
-
-    // precompute the cell-label array
-    _cellLabels.clear();
-    _cellLabels.resize(_numPoints);
-
-    int numClustersNotInST = 0;
-
-    for (int i = 0; i < _clusterNamesAvgExpr.size(); ++i) {
-        QString clusterName = _clusterNamesAvgExpr[i];
-        bool found = false;
-
-        //search for the cluster name in labelClusters
-        for (const auto& cluster : labelClusters) {
-            if (cluster.getName() == clusterName) {
-                const auto& ptIndices = cluster.getIndices();
-                for (int j = 0; j < ptIndices.size(); ++j) {
-                    int ptIndex = ptIndices[j];
-                    _cellLabels[ptIndex] = clusterName;
-                }
-                // add weighting for each cluster of whole data
-                _countsAll[i] = ptIndices.size(); // number of pt in each cluster
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            // If the cluster is not found in labelClusters
-            //qDebug() << "GeneSurferPlugin::loadLabelsFromSTDataset(): cluster in SC" << clusterName << " not found in ST";
-            numClustersNotInST++;
-            _countsAll[i] = 0;
-        }
-    }
-
+    const auto numClustersNotInST = mapClusterLabels(labelDataset->getClusters(), _clusterNamesAvgExpr,
+                                                   _numPoints, _cellLabels, _countsAll);
     qDebug() << "Warning! loadLabelsFromSTDataset: " << numClustersNotInST << " annotations not found in ST";
 }
 
@@ -805,11 +782,6 @@ void GeneSurferPlugin::setLabelDataset() {
     qDebug() << "Warning: only the label dataset is set, avgExprDataset still needs to be computed or loaded";
 }
 
-void GeneSurferPlugin::updateEnrichmentAPI()
-{
-    //TODO: remove, not used anymore
-}
-
 void GeneSurferPlugin::setEnrichmentAPI(QString apiName)
 {
     _settingsAction.getEnrichmentAction().getEnrichmentAPIPickerAction().setCurrentText(apiName);
@@ -818,11 +790,6 @@ void GeneSurferPlugin::setEnrichmentAPI(QString apiName)
 void GeneSurferPlugin::setEnrichmentAPIOptions(QStringList options)
 {
     _settingsAction.getEnrichmentAction().getEnrichmentAPIPickerAction().setOptions(options);
-}
-
-void GeneSurferPlugin::updateEnrichmentSpecies()
-{
-    // TODO: remove, not used anymore
 }
 
 void GeneSurferPlugin::updateSelection()
@@ -838,22 +805,14 @@ void GeneSurferPlugin::updateSelection()
     ////////////////////
     // Compute subset //
     ////////////////////
-    if (_ATACtoRNA)
-    {
-        if (_isSingleCell && _sliceDataset.isValid()) {
-            countLabelDistribution();
-
-            _computeSubset.computeSubsetDataAvgExpr(_avgExprRNA, _clustersToKeep, _clusterAliasToRowMap, _subsetDataAvgOri);
-
+    if (_isSingleCell && _sliceDataset.isValid()) {
+        countLabelDistribution();
+        if (_clustersToKeep.empty()) {
+            _subsetDataAvgOri.resize(0, 0);
+            return;
         }
-    }
-    else {
-        if (_isSingleCell && _sliceDataset.isValid()) {
-            qDebug() << "Compute subset: 3D + SingleCell";
-            countLabelDistribution();
-
-            _computeSubset.computeSubsetDataAvgExpr(_avgExpr, _clustersToKeep, _clusterAliasToRowMap, _subsetDataAvgOri);
-        }
+        const auto& expression = _ATACtoRNA ? _avgExprRNA : _avgExpr;
+        _computeSubset.computeSubsetDataAvgExpr(expression, _clustersToKeep, _clusterAliasToRowMap, _subsetDataAvgOri);
     }
 
     //////////////////////////////////////////////
@@ -883,15 +842,16 @@ void GeneSurferPlugin::updateSelection()
         {
             updateMappedDatasets();
         }
+        if (!_mappedRNAonSpatialDataset.isValid() || _mappedRNAonSpatialDataset->getNumDimensions() == 0)
+            return;
         mv::streamed_point_data::copyColumn(_mappedRNAonSpatialDataset, dimSpatial, 0);
         _queryDimensionForATACRNA = _mappedRNAonSpatialDataset->getDimensionNames()[0];
         _seedDimensionLabel->setText("Seed: " + _queryDimensionForATACRNA);
 
-
         for (int index = 0; index < _sortedFloodIndices.size(); ++index) {
             int ptIndex = _sortedFloodIndices[index];
-            if (ptIndex >= dimSpatial.size())
-                qDebug() << "ERROR! ptIndex " << ptIndex << " >= dimSpatial.size() " << dimSpatial.size();
+            if (ptIndex < 0 || static_cast<std::size_t>(ptIndex) >= dimSpatial.size())
+                return;
             QString label = _cellLabels[ptIndex];
             clusterDimSums[label] += dimSpatial[ptIndex];
         }
@@ -930,8 +890,8 @@ void GeneSurferPlugin::updateSelection()
 
         for (int index = 0; index < _sortedFloodIndices.size(); ++index) {
             int ptIndex = _sortedFloodIndices[index];
-            if (ptIndex >= dimSpatial.size())
-                qDebug() << "ERROR! ptIndex " << ptIndex << " >= dimSpatial.size() " << dimSpatial.size();
+            if (ptIndex < 0 || static_cast<std::size_t>(ptIndex) >= dimSpatial.size())
+                return;
             QString label = _cellLabels[ptIndex];
             clusterDimSums[label] += dimSpatial[ptIndex];
         }
@@ -951,28 +911,22 @@ void GeneSurferPlugin::updateSelection()
     ////////////////////
     // Clustering //
     ////////////////////
-    // Keep the results struture without clustering
-    std::vector<std::pair<float, int>> pairs(_corrGeneVector.size());
-    for (int i = 0; i < _corrGeneVector.size(); ++i) {
-        pairs[i] = std::make_pair(std::abs(_corrGeneVector[i]), i);
-    }
-    std::nth_element(pairs.begin(), pairs.begin() + _numGenesThreshold, pairs.end(), std::greater<>());
-
-    std::vector<QString> filteredDimNames;
-    std::vector<int> filteredDimIndices;
-    for (int i = 0; i < _numGenesThreshold; ++i) {
-        filteredDimNames.push_back(_enabledDimNames[pairs[i].second]);
-        filteredDimIndices.push_back(pairs[i].second);
-    }
+    // The enabled dimensions can change while correlation results are pending.
+    const auto available = std::min(_corrGeneVector.size(), _enabledDimNames.size());
+    const auto count = std::min(available, static_cast<std::size_t>(std::max(0, _numGenesThreshold)));
+    std::vector<std::pair<float, std::size_t>> pairs;
+    pairs.reserve(available);
+    for (std::size_t i = 0; i < available; ++i)
+        pairs.emplace_back(std::abs(_corrGeneVector[i]), i);
+    if (count < available)
+        std::nth_element(pairs.begin(), pairs.begin() + count, pairs.end(), std::greater<>());
 
     _dimNameToClusterLabel.clear();
-    int sameLabel = 0;
-    for (const auto& name : filteredDimNames) {
-        _dimNameToClusterLabel[name] = sameLabel;
-    }
+    for (std::size_t i = 0; i < count; ++i)
+        _dimNameToClusterLabel[_enabledDimNames[pairs[i].second]] = 0;
 
     _numGenesInCluster.clear();
-    _numGenesInCluster[sameLabel] = static_cast<int>(filteredDimNames.size());
+    _numGenesInCluster[0] = static_cast<int>(count);
 
     ////////////////////
     // Update Plots //
@@ -988,27 +942,26 @@ void GeneSurferPlugin::updateSelection()
 
 DataMatrix GeneSurferPlugin::populateAvgExprToSpatial() {
     // populate the data in subset for singlecell option
-    DataMatrix populatedSubsetAvg(_sortedFloodIndices.size(), _geneNamesAvgExpr.size());
+    DataMatrix populatedSubsetAvg(_sortedFloodIndices.size(), _avgExpr.cols());
+    const auto& rowByLabel = _clusterAliasToRowMap;
 
 #pragma omp parallel for
-    for (int i = 0; i < _sortedFloodIndices.size(); ++i)
+    for (Eigen::Index i = 0; i < populatedSubsetAvg.rows(); ++i)
     {
-        int index = _sortedFloodIndices[i];
-        QString label = _cellLabels[index];
-        auto row = _avgExpr(_clusterAliasToRowMap[label], Eigen::all);
-        populatedSubsetAvg.row(i) = row;
+        const auto index = static_cast<std::size_t>(_sortedFloodIndices[i]);
+        const auto row = index < _cellLabels.size() ? rowByLabel.find(_cellLabels[index]) : rowByLabel.end();
+        if (row != rowByLabel.end() && row->second >= 0 && row->second < _avgExpr.rows())
+            populatedSubsetAvg.row(i) = _avgExpr.row(row->second);
+        else
+            populatedSubsetAvg.row(i).setZero();
     }
-
-    //qDebug() << "populatedSubsetAvg size: " << populatedSubsetAvg.rows() << " " << populatedSubsetAvg.cols();
 
     return populatedSubsetAvg;
 }
 
 void GeneSurferPlugin::updateSingleCellOption() {
-    //qDebug() << "GeneSurferPlugin::updateSingleCellOption(): start... ";
 
     _settingsAction.getSingleCellModeAction().getSingleCellOptionAction().isChecked() ? _isSingleCell = true : _isSingleCell = false;
-    //qDebug() << "GeneSurferPlugin::updateSingleCellOption(): _isSingleCell: " << _isSingleCell;
 
     if (_isSingleCell) {
         if (_avgExpr.size() == 0) {
@@ -1076,7 +1029,6 @@ void GeneSurferPlugin::updateSingleCellOption() {
         updateSelection();
     }
     else {
-        //qDebug() << "Using Spatial";
 
         _settingsAction.getDimensionSelectionAction().getDimensionAction().setPointsDataset(_positionSourceDataset);
 
@@ -1216,18 +1168,14 @@ void GeneSurferPlugin::updateRNAData()
     if (_avgExprRNA.size() == 0) {
 
         if (_avgExprDatasetRNA.isValid()) {
-            //qDebug() << "_avgExprDataset is valid...";
             switch (_avgExprStatusRNA)
             {
             case AvgExpressionStatus::NONE:
-                //qDebug() << "Status: NONE";
                 break;
             case AvgExpressionStatus::COMPUTED:
-                //qDebug() << "Status: COMPUTED";
                 qDebug() << "ERROR in updateRNAData(): not implemented";
                 break;
             case AvgExpressionStatus::LOADED:
-                //qDebug() << "Status: LOADED";
 
                 convertToEigenMatrixProjection(_avgExprDatasetRNA, _avgExprRNA);
 
@@ -1269,7 +1217,6 @@ void GeneSurferPlugin::updateRNAData()
                         qDebug() << "ERROR!!!!!updateRNAData() ptIndices.size() != 1";// should not happen
                     }
                 }
-                //qDebug() << "RNA clusterToRowMap.size() = " << clusterToRowMap.size();
 
                 _clusterNamesAvgExprRNA.clear();
                 _clusterNamesAvgExprRNA.resize(clusterToRowMap.size());
@@ -1357,7 +1304,6 @@ void GeneSurferPlugin::loadAvgExpressionFromFile() {
         qDebug() << "GeneSurferPlugin::loadAvgExpressionFromFile Error: Could not open the avg expr file.";
         return;
     }
-
 
     _clusterNamesAvgExpr.clear();
     _geneNamesAvgExpr.clear();
@@ -1473,7 +1419,6 @@ void GeneSurferPlugin::loadLabelsFromSTDatasetFromFile() {
     Dataset<Clusters> labelDataset;
     for (const auto& data : mv::data().getAllDatasets())
     {
-        //qDebug() << data->getGuiName();
         if (data->getGuiName() == labelDatasetName) {
             labelDataset = data;
             break;
@@ -1486,47 +1431,8 @@ void GeneSurferPlugin::loadLabelsFromSTDatasetFromFile() {
         return;
     }
 
-    QVector<Cluster> labelClusters = labelDataset->getClusters();
-
-    //qDebug() << "GeneSurferPlugin::loadLabelsFromSTDatasetFromFile(): labelClusters size: " << labelClusters.size();
-
-    // add weighting for each cluster of whole data
-    _countsAll.resize(_clusterNamesAvgExpr.size()); // number of clusters in SC
-
-    // precompute the cell-label array
-    _cellLabels.clear();
-    _cellLabels.resize(_numPoints);
-
-    int numClustersNotInST = 0;
-
-
-    for (int i = 0; i < _clusterNamesAvgExpr.size(); ++i) {
-        QString clusterName = _clusterNamesAvgExpr[i];
-        bool found = false;
-
-        //search for the cluster name in labelClusters
-        for (const auto& cluster : labelClusters) {
-            if (cluster.getName() == clusterName) {
-                const auto& ptIndices = cluster.getIndices();
-                for (int j = 0; j < ptIndices.size(); ++j) {
-                    int ptIndex = ptIndices[j];
-                    _cellLabels[ptIndex] = clusterName;
-                }
-                // add weighting for each cluster of whole data
-                _countsAll[i] = ptIndices.size(); // number of pt in each cluster
-                found = true;
-                break;
-            }
-        }
-
-        if (!found) {
-            // If the cluster is not found in labelClusters
-            //qDebug() << "GeneSurferPlugin::loadLabelsFromSTDatasetFromFile(): cluster in SC" << clusterName << " not found in ST";
-            numClustersNotInST++;
-            _countsAll[i] = 0;
-        }
-    }
-
+    const auto numClustersNotInST = mapClusterLabels(labelDataset->getClusters(), _clusterNamesAvgExpr,
+                                                   _numPoints, _cellLabels, _countsAll);
     qDebug() << "Warning! GeneSurferPlugin::loadLabelsFromSTDatasetFromFile: " << numClustersNotInST << " clusters not found in ST";
 
     if (numClustersNotInST == _clusterNamesAvgExpr.size()) {
@@ -1557,7 +1463,6 @@ void GeneSurferPlugin::loadLabelsFromSTDatasetFromFileForRNA() {
     Dataset<Clusters> labelDataset;
     for (const auto& data : mv::data().getAllDatasets())
     {
-        //qDebug() << data->getGuiName();
         if (data->getGuiName() == labelDatasetName) {
             labelDataset = data;
             break;
@@ -1570,46 +1475,9 @@ void GeneSurferPlugin::loadLabelsFromSTDatasetFromFileForRNA() {
         return;
     }
 
-    QVector<Cluster> labelClusters = labelDataset->getClusters();
-
-    // add weighting for each cluster of whole data
-    _countsAllRNA.resize(_clusterNamesAvgExprRNA.size()); // number of clusters in RNA
-
-    // precompute the cell-label array
-    _cellLabels.clear();
-    _cellLabels.resize(_numPoints);
-
-    int numClustersNotInST = 0;
-
-    for (int i = 0; i < _clusterNamesAvgExprRNA.size(); ++i) {
-        QString clusterName = _clusterNamesAvgExprRNA[i];
-        bool found = false;
-
-        //search for the cluster name in labelClusters
-        for (const auto& cluster : labelClusters) {
-            if (cluster.getName() == clusterName) {
-                const auto& ptIndices = cluster.getIndices();
-                for (int j = 0; j < ptIndices.size(); ++j) {
-                    int ptIndex = ptIndices[j];
-                    _cellLabels[ptIndex] = clusterName;
-                }
-                // add weighting for each cluster of whole data
-                _countsAllRNA[i] = ptIndices.size(); // number of pt in each cluster
-                found = true;
-                break;
-            }
-        }
-
-        if (!found) {
-            // If the cluster is not found in labelClusters
-            //qDebug() << "GeneSurferPlugin::loadLabelsFromSTDatasetFromFile(): cluster in SC" << clusterName << " not found in ST";
-            numClustersNotInST++;
-            _countsAllRNA[i] = 0;
-        }
-    }
-
+    const auto numClustersNotInST = mapClusterLabels(labelDataset->getClusters(), _clusterNamesAvgExprRNA,
+                                                   _numPoints, _cellLabels, _countsAllRNA);
     qDebug() << "Warning! GeneSurferPlugin::loadLabelsFromSTDatasetFromFileForRNA: " << numClustersNotInST << " clusters not found in ST";
-    //qDebug() << "_clusterNamesAvgExprRNA.size = " << _clusterNamesAvgExprRNA.size() << "_countsAllRNA.size = " << _countsAllRNA.size();
 
     if (numClustersNotInST == _clusterNamesAvgExprRNA.size()) {
         qDebug() << "ERROR: None of the clusters from loaded csv file were found in the selected ST label dataset.";
@@ -1624,155 +1492,44 @@ void GeneSurferPlugin::loadLabelsFromSTDatasetFromFileForRNA() {
 void GeneSurferPlugin::countLabelDistribution()
 {
     _countsMap.clear();
-
-    for (const auto rawIndex : _sortedFloodIndices)
-    {
-        const auto ptIndex = static_cast<std::uint64_t>(rawIndex);
-        const QString& label = _cellLabels[ptIndex];
-        ++_countsMap[label];
-    }
-
-    if (_ATACtoRNA)
-    { 
-        matchLabelInSubsetForRNA();
-    }
-
-    else
-    {
-        matchLabelInSubset();
-    }
-}
-
-void GeneSurferPlugin::matchLabelInSubset()
-{
-    int numClusters = _avgExpr.rows();
-    int numGenes = _avgExpr.cols();
-
-    std::vector<QString> clustersToKeep; // it is cluster names 1
-    for (int i = 0; i < numClusters; ++i) {
-        QString clusterName = _clusterNamesAvgExpr[i]; // here cannot use _clusterAliasToRowMap, because need to keep the order in clustersToKeep?
-        if (_countsMap.find(clusterName) != _countsMap.end()) {
-            clustersToKeep.push_back(clusterName);
+    _clustersToKeep.clear();
+    _countsSubset.resize(0);
+    for (int index : _sortedFloodIndices) {
+        if (index < 0 || static_cast<std::size_t>(index) >= _cellLabels.size()) {
+            qWarning() << "Selection index outside the label dataset" << index;
+            return;
         }
+        ++_countsMap[_cellLabels[index]];
     }
 
-    // to check if any columns are not in _columnNamesAvgExpr
-    if (clustersToKeep.size() != _countsMap.size()) {
-        qDebug() << "Warning! GeneSurferPlugin::matchLabelInSubset(): " << _countsMap.size() - clustersToKeep.size() << "clusters not found in avgExpr";
-        // output the cluster names that are not in
-        QString output;
-        for (const auto& pair : _countsMap) {
-            QString clusterName = pair.first;
-            if (std::find(_clusterNamesAvgExpr.begin(), _clusterNamesAvgExpr.end(), clusterName) == _clusterNamesAvgExpr.end()) {
-                output += clusterName + " ";
-            }
-        }
-        //qDebug() << "GeneSurferPlugin::matchLabelInSubset(): not found cluster names: " << output;
-    }
-    else {
-        //qDebug() << "GeneSurferPlugin::matchLabelInSubset(): all clusters found in avgExpr";
-    }
-
-    // Handle case where no columns are to be kept // TO DO: check if needed
-    if (clustersToKeep.empty()) {
-        qDebug() << "GeneSurferPlugin::matchLabelInSubset(): No cluster to keep";
+    const auto& names = _ATACtoRNA ? _clusterNamesAvgExprRNA : _clusterNamesAvgExpr;
+    const auto rows = _ATACtoRNA ? _avgExprRNA.rows() : _avgExpr.rows();
+    if (names.size() != static_cast<std::size_t>(rows)) {
+        qWarning() << "Cluster names and average expression rows do not match";
         return;
     }
 
-    _clustersToKeep.clear();
-    _clustersToKeep = clustersToKeep; // TO DO: dirty copy
+    // Keep the expression matrix row order, including repeated labels.
+    for (const auto& name : names) {
+        if (_countsMap.find(name) != _countsMap.end())
+            _clustersToKeep.push_back(name);
+    }
 
-    // prepare the subset counting for adding weighting to the subset
     _countsSubset.resize(_clustersToKeep.size());
-    for (int i = 0; i < _clustersToKeep.size(); ++i) {
-        const QString& clusterName = _clustersToKeep[i];
-        _countsSubset[i] = static_cast<float>(_countsMap[clusterName]); // number of pt in each cluster WITHIN the selection
-    }
-
-}
-
-void GeneSurferPlugin::matchLabelInSubsetForRNA()
-{
-    int numClusters = _avgExprRNA.rows();
-    int numGenes = _avgExprRNA.cols();
-    //qDebug() << "GeneSurferPlugin::matchLabelInSubset(): before matching numClusters: " << numClusters << " numGenes: " << numGenes;
-
-    std::vector<QString> clustersToKeep; // it is cluster names 1
-    for (int i = 0; i < numClusters; ++i) {
-        QString clusterName = _clusterNamesAvgExprRNA[i]; // here cannot use _clusterAliasToRowMap, because need to keep the order in clustersToKeep?
-        if (_countsMap.find(clusterName) != _countsMap.end()) {
-            clustersToKeep.push_back(clusterName);
-        }
-    }
-
-    // to check if any columns are not in _columnNamesAvgExpr
-    if (clustersToKeep.size() != _countsMap.size()) {
-        qDebug() << "Warning! GeneSurferPlugin::matchLabelInSubsetForRNA(): " << _countsMap.size() - clustersToKeep.size() << "clusters not found in avgExprRNA";
-        // output the cluster names that are not in
-        QString output;
-        for (const auto& pair : _countsMap) {
-            QString clusterName = pair.first;
-            if (std::find(_clusterNamesAvgExprRNA.begin(), _clusterNamesAvgExprRNA.end(), clusterName) == _clusterNamesAvgExprRNA.end()) {
-                output += clusterName + " ";
-            }
-        }
-        //qDebug() << "GeneSurferPlugin::matchLabelInSubset(): not found cluster names: " << output;
-    }
-    else {
-        //qDebug() << "GeneSurferPlugin::matchLabelInSubset(): all clusters found in avgExpr";
-    }
-
-    // Handle case where no columns are to be kept // TO DO: check if needed
-    if (clustersToKeep.empty()) {
-        qDebug() << "GeneSurferPlugin::matchLabelInSubsetForRNA(): No cluster to keep";
-        return;
-    }
-
-    _clustersToKeep.clear();
-    _clustersToKeep = clustersToKeep; // TO DO: dirty copy
-    //qDebug() << "GeneSurferPlugin::matchLabelInSubset(): after matching numClusters: " << _clustersToKeep.size();
-
-    // prepare the subset counting for adding weighting to the subset
-    _countsSubset.resize(_clustersToKeep.size());
-    for (int i = 0; i < _clustersToKeep.size(); ++i) {
-        const QString& clusterName = _clustersToKeep[i];
-        _countsSubset[i] = static_cast<float>(_countsMap[clusterName]); // number of pt in each cluster WITHIN the selection
-    }
-
+    for (std::size_t i = 0; i < _clustersToKeep.size(); ++i)
+        _countsSubset[i] = static_cast<float>(_countsMap.at(_clustersToKeep[i]));
 }
 
 void GeneSurferPlugin::updateSlice(int sliceIndex) {
-    _currentSliceIndex = sliceIndex;
-
-    _settingsAction.getSectionAction().getSliceAction().setValue(_currentSliceIndex);
-
-    if (!_sliceDataset.isValid()) {
-        qDebug() << "GeneSurferPlugin::updateSlice(): _sliceDataset is not valid";
+    if (!_sliceDataset.isValid() || sliceIndex < 0 || sliceIndex >= _sliceDataset->getClusters().size())
         return;
-    }
 
-    QString clusterName = _sliceDataset->getClusters()[_currentSliceIndex].getName();
-
-    std::vector<uint32_t>& uindices = _sliceDataset->getClusters()[_currentSliceIndex].getIndices();
-    std::vector<int> indices;
-    indices.assign(uindices.begin(), uindices.end());
-
-    _onSliceIndices.clear();
-    _onSliceIndices = indices;
-
-    // update floodfill mask on 2D
-    if (_isFloodIndex.empty()) {
-        qDebug() << "GeneSurferPlugin::updateSlice(): _isFloodIndex is empty";
-    }
-    else {
-        _isFloodOnSlice.clear(); // TO DO: repeated code with updateFloodFill()
-        _isFloodOnSlice.resize(_onSliceIndices.size(), false);
-        for (int i = 0; i < _onSliceIndices.size(); i++)
-        {
-            _isFloodOnSlice[i] = _isFloodIndex[_onSliceIndices[i]];
-        }
-    }
-
+    _currentSliceIndex = sliceIndex;
+    _settingsAction.getSectionAction().getSliceAction().setValue(_currentSliceIndex);
+    const auto& indices = _sliceDataset->getClusters()[_currentSliceIndex].getIndices();
+    _onSliceIndices.assign(indices.begin(), indices.end());
+    _computeSubset.updateFloodFillOnSlice(_isFloodIndex, _sortedFloodIndices, _onSliceIndices,
+                                         _isFloodOnSlice, _onSliceFloodIndices);
 }
 
 ////////////////////
@@ -1780,13 +1537,11 @@ void GeneSurferPlugin::updateSlice(int sliceIndex) {
 ////////////////////
 void GeneSurferPlugin::fromVariantMap(const QVariantMap& variantMap)
 {
-    //qDebug() << "GeneSurferPlugin::fromVariantMap() 1 ";
     _loadingFromProject = true;
 
     ViewPlugin::fromVariantMap(variantMap);
 
     _avgExprStatus = static_cast<AvgExpressionStatus>(variantMap["AvgExpressionStatus"].toInt());
-    //qDebug() << "GeneSurferPlugin::fromVariantMap() 2 ";
 
     if (_avgExprStatus != AvgExpressionStatus::NONE)
     {
@@ -1799,17 +1554,13 @@ void GeneSurferPlugin::fromVariantMap(const QVariantMap& variantMap)
                 _clusterNamesAvgExpr[index] = clusterNamesAvgExprVariant[key].toString();
             }
         }
-        //qDebug() << "GeneSurferPlugin::fromVariantMap(): clusterNamesAvgExpr.size();" << _clusterNamesAvgExpr.size();
-        //qDebug() << "GeneSurferPlugin::fromVariantMap(): clusterNamesAvgExpr[0];" << _clusterNamesAvgExpr[0];
     }
 
     variantMapMustContain(variantMap, "SettingsAction");
     _settingsAction.fromVariantMap(variantMap["SettingsAction"].toMap());
-    //qDebug() << "GeneSurferPlugin::fromVariantMap() 3 ";
 
     if (_sliceDataset.isValid())
     {
-        //qDebug() << "GeneSurferPlugin::fromVariantMap() 4 ";
         _currentSliceIndex = variantMap["CurrentSliceIdx"].toInt();// TODO: check if this is still needed if _sectionAction is serialized
         updateSlice(_currentSliceIndex);
     }
@@ -1824,7 +1575,6 @@ void GeneSurferPlugin::fromVariantMap(const QVariantMap& variantMap)
 
     // loading selection of points
     _selectedByFlood = variantMap["SelectionFlag"].toBool();
-    //qDebug() << "GeneSurferPlugin::fromVariantMap(): _selectedByFlood = " << _selectedByFlood;
     if (_selectedByFlood)
     {
         updateFloodFillDataset();
@@ -1845,7 +1595,6 @@ void GeneSurferPlugin::fromVariantMap(const QVariantMap& variantMap)
             _computeSubset.updateSelectedData(_positionDataset, selection, _onSliceIndices, _sortedFloodIndices, _sortedWaveNumbers, _isFloodIndex, _isFloodOnSlice, _onSliceFloodIndices);
         updateSelection();
     }
-
 
     // TODO: needed for generating project
     // generate a cluster dataset for _clusterNamesAvgExpr and attach it to parent dataset _avgExprDataset 
@@ -1897,7 +1646,6 @@ QVariantMap GeneSurferPlugin::toVariantMap() const
 
     return variantMap;
 }
-
 
 // =============================================================================
 // Plugin Factory 

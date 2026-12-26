@@ -2,7 +2,6 @@
 #include "CorrelationModeAction.h"
 #include "src/GeneSurferPlugin.h"
 
-
 using namespace mv::gui;
 
 CorrelationModeAction::CorrelationModeAction(QObject* parent, const QString& title) :
@@ -28,9 +27,6 @@ CorrelationModeAction::CorrelationModeAction(QObject* parent, const QString& tit
     addAction(&_atacToRNACorrelationAction);
 
     _diffAction.setToolTip("Diff mode");
-    //_moranAction.setToolTip("Moran's I mode");
-    //_spatialCorrelationZAction.setToolTip("Spatial correlation mode Z");
-    //_spatialCorrelationYAction.setToolTip("Spatial correlation mode Y");
     _rnaToATACCorrelationAction.setToolTip("RNA to ATAC correlation mode");
     _atacToRNACorrelationAction.setToolTip("ATAC to RNA correlation mode");
 
@@ -76,39 +72,6 @@ CorrelationModeAction::CorrelationModeAction(QObject* parent, const QString& tit
      });
    
 }
-
-
-// void CorrelationModeAction::connectToPublicAction(WidgetAction* publicAction, bool recursive)
-// {
-    // auto publicCorrelationModeAction = dynamic_cast<CorrelationModeAction*>(publicAction);
-
-    // Q_ASSERT(publicCorrelationModeAction != nullptr);
-
-    // if (publicCorrelationModeAction == nullptr)
-        // return;
-
-    // if (recursive) {
-        // actions().connectPrivateActionToPublicAction(&_scatterPlotAction, &publicCorrelationModeAction->getScatterPlotAction(), recursive);
-        // actions().connectPrivateActionToPublicAction(&_densityPlotAction, &publicCorrelationModeAction->getDensityPlotAction(), recursive);
-        // actions().connectPrivateActionToPublicAction(&_contourPlotAction, &publicCorrelationModeAction->getContourPlotAction(), recursive);
-    // }
-
-    // OptionAction::connectToPublicAction(publicAction, recursive);
-// }
-
-// void CorrelationModeAction::disconnectFromPublicAction(bool recursive)
-// {
-    // if (!isConnected())
-        // return;
-
-    // if (recursive) {
-        // actions().disconnectPrivateActionFromPublicAction(&_scatterPlotAction, recursive);
-        // actions().disconnectPrivateActionFromPublicAction(&_densityPlotAction, recursive);
-        // actions().disconnectPrivateActionFromPublicAction(&_contourPlotAction, recursive);
-    // }
-
-    // OptionAction::disconnectFromPublicAction(recursive);
-// }
 
 void CorrelationModeAction::fromVariantMap(const QVariantMap& variantMap)
 {

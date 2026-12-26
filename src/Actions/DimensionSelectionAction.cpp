@@ -28,18 +28,6 @@ DimensionSelectionAction::DimensionSelectionAction(QObject* parent, const QStrin
     connect(&geneSurferPlugin->getPositionSourceDataset(), &mv::Dataset<Points>::changed, this, [this, geneSurferPlugin]() {
         //auto sortedGeneNames = geneSurferPlugin->getPositionSourceDataset()->getDimensionNames();
 
-        //std::sort(sortedGeneNames.begin(), sortedGeneNames.end(), [](const QString& a, const QString& b) {
-        //    // Compare alphabetically first
-        //    int minLength = std::min(a.length(), b.length());
-        //    for (int i = 0; i < minLength; i++) {
-        //        if (a[i] != b[i]) {
-        //            return a[i] < b[i];
-        //        }
-        //    }
-        //    // If one is a prefix of the other, or they are identical up to the minLength, sort by length
-        //    return a.length() < b.length();
-        // });
-
         //QStringList sortedGeneNamesList;
         //for (const auto& str : sortedGeneNames) {
         //    sortedGeneNamesList.append(str);

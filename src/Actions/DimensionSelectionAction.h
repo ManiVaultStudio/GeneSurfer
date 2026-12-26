@@ -1,6 +1,5 @@
 #pragma once
 #include <actions/GroupAction.h>
-//#include "GenePickerAction.h"
 #include <PointData/DimensionPickerAction.h>
 
 using namespace mv::gui;
@@ -16,7 +15,6 @@ class DimensionSelectionAction : public GroupAction
 {
     Q_OBJECT
 
-
 public:
 
     /**
@@ -25,7 +23,6 @@ public:
      * @param title Title of the action
      */
     Q_INVOKABLE DimensionSelectionAction(QObject* parent, const QString& title);
-
 
 public: // Serialization
 

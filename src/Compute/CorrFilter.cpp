@@ -41,10 +41,6 @@ namespace corrFilter
 
     void CorrFilter::computePairwiseCorrelationVector(const std::vector<QString>& dimNames, const std::vector<int>& dimIndices, const DataMatrix& dataMatrix, DataMatrix& corrMatrix) const
     {   // without weighting
-        //qDebug() << "Compute pairwise correlation started...";
-
-        //qDebug() << "dimNames.size(): " << dimNames.size() << " dimIndices.size(): " << dimIndices.size();
-        //qDebug() << "dataMatrix.rows(): " << dataMatrix.rows() << " dataMatrix.cols(): " << dataMatrix.cols();
 
         // TO DO: dimNames not needed
         std::vector<Eigen::VectorXf> centeredVectors(dimNames.size());// precompute mean 
@@ -59,8 +55,6 @@ namespace corrFilter
             norms[i] = centered.squaredNorm();
         }
 
-        //qDebug() << "Compute centeredVectors and norms finished...";
-
         #pragma omp parallel for
         for (int col1 = 0; col1 < dimNames.size(); ++col1) {
             for (int col2 = col1; col2 < dimNames.size(); ++col2) {
@@ -71,15 +65,10 @@ namespace corrFilter
                 corrMatrix(col2, col1) = correlation;
             }
         }
-        //qDebug() << "Compute pairwise correlation finished...";
     }
 
     void CorrFilter::computePairwiseCorrelationVector(const std::vector<QString>& dimNames, const std::vector<int>& dimIndices, const DataMatrix& dataMatrix, const Eigen::VectorXf& weights, DataMatrix& corrMatrix) const
     {   // with weighting
-        //qDebug() << "Compute pairwise correlation with weighting started...";
-
-        //qDebug() << "dimNames.size(): " << dimNames.size() << " dimIndices.size(): " << dimIndices.size();
-        //qDebug() << "dataMatrix.rows(): " << dataMatrix.rows() << " dataMatrix.cols(): " << dataMatrix.cols();
 
         // check if the size of weights is the same as dataMatrix.rows()
         if (weights.size() != dataMatrix.rows())
@@ -105,8 +94,6 @@ namespace corrFilter
             norms[i] = weightedCentered.squaredNorm();
         }
 
-        //qDebug() << "Compute centeredVectors and norms finished...";
-
 #pragma omp parallel for
         for (int col1 = 0; col1 < dimNames.size(); ++col1) {
             for (int col2 = col1; col2 < dimNames.size(); ++col2) {
@@ -119,7 +106,6 @@ namespace corrFilter
             }
         }
 
-        //qDebug() << "Compute pairwise correlation finished...";
     
     }
 
@@ -146,7 +132,6 @@ namespace corrFilter
     void SpatialCorr::computeCorrelationVectorOneDimension(const std::vector<int>& floodIndices, const DataMatrix& dataMatrix, const std::vector<float>& positionsOneDimension, std::vector<float>& corrVector) const
     {
         // 2D or 3D all flood indices
-        //qDebug() << "Compute spatial correlation started...";
         Eigen::VectorXf vector(floodIndices.size());
         for (int i = 0; i < floodIndices.size(); ++i) {
             int index = floodIndices[i];
@@ -157,13 +142,11 @@ namespace corrFilter
             }
             vector[i] = positionsOneDimension[index];
         }
-        //qDebug() << "vector size" << vector.size();
 
         // Precompute means and norms
         float mean = vector.mean();
         Eigen::VectorXf centered = vector - Eigen::VectorXf::Constant(vector.size(), mean);
         float norm = centered.squaredNorm();
-        //qDebug() << "Compute centeredVectors and norms finished...";
 
         std::vector<float> correlations(dataMatrix.cols());
 
@@ -180,7 +163,6 @@ namespace corrFilter
             if (std::isnan(correlation)) { correlation = 0.0f; }
             corrVector[i] = correlation;
         }
-        //qDebug() << "corrVector size " << corrVector.size();
     }
 
     void SpatialCorr::computeCorrelationVectorOneDimension(const DataMatrix& dataMatrix, std::vector<float>& positionsOneDimension, std::vector<float>& corrVector) const
@@ -375,16 +357,12 @@ namespace corrFilter
         std::vector<float> z(N); // vector z = x - xMean
         std::transform(x.begin(), x.end(), z.begin(), [xMean](float xi) { return xi - xMean; });
 
-        //auto start1 = std::chrono::high_resolution_clock::now();
         float cv = 0.0f;
         for (size_t i = 0; i < N; ++i) {
             for (size_t j = 0; j < N; ++j) {
                 cv += weight[i][j] * z[i] * z[j];
             }
         }
-        //auto end1 = std::chrono::high_resolution_clock::now();
-        //std::chrono::duration<double> elapsed1 = end1 - start1;
-        //qDebug() << "Elapsed time for cv: " << elapsed1.count();
 
         float Wsq = W * W;
         float ei = -1.0f / (N - 1); // Expected value of Moran's I
@@ -416,7 +394,6 @@ namespace corrFilter
             yCoordinates.push_back(positions[index].y);
         }
         std::vector<std::vector<float>> distanceMat = computeWeightMatrix(xCoordinates, yCoordinates);
-        //qDebug() << "Compute distance matrix finished...";
 
         // compute weight-related parameters 
         float W, S1, S2, S4, S5;
@@ -446,10 +423,8 @@ namespace corrFilter
             // Check if zScore is NaN   
             if (std::isnan(zScore)) {
                 zScore = 0;
-                //qDebug() << "Gene name: " << _enabledDimNames[i] << " Moran's I: " << result[0] << " sd: " << sd << " Z-score: nan";
             }
 
-            //qDebug() << "Gene name: " << _enabledDimNames[i] << " Moran's I: " << result[0] << " sd: " << sd << " Z-score: " << zScore;
             moranVector[i] = zScore;
         }
         qDebug() << "Compute moran's I finished...";
@@ -457,7 +432,6 @@ namespace corrFilter
         // normalize the correlation vector to 0 to 1for plotting in the bar chart
         //float minCorr = *std::min_element(moranVector.begin(), moranVector.end());
         //float maxCorr = *std::max_element(moranVector.begin(), moranVector.end());
-        //qDebug() << "minCorr: " << minCorr << " maxCorr: " << maxCorr;
 
        /* for (int i = 0; i < moranVector.size(); ++i) {
             moranVector[i] = (moranVector[i] - minCorr) / (maxCorr - minCorr);
@@ -469,8 +443,6 @@ namespace corrFilter
     {
         //3D all flood indices
         qDebug() << "Compute moran's I started...";
-
-        //auto start1 = std::chrono::high_resolution_clock::now();
 
         std::vector<float> xCoordinates;
         std::vector<float> yCoordinates;
@@ -491,22 +463,10 @@ namespace corrFilter
         }
         std::vector<std::vector<float>> distanceMat = computeWeightMatrix(xCoordinates, yCoordinates, zCoordinates);
 
-        //auto end1 = std::chrono::high_resolution_clock::now();
-        //std::chrono::duration<double> elapsed1 = end1 - start1;
-        //qDebug() << "Elapsed time for computeWeightMatrix: " << elapsed1.count();
-        //qDebug() << "Compute distance matrix finished...";
-
         // compute weight-related parameters 
-        //auto start2 = std::chrono::high_resolution_clock::now();
 
         float W, S1, S2, S4, S5;
         moranParameters(distanceMat, W, S1, S2, S4, S5);
-
-        //auto end2 = std::chrono::high_resolution_clock::now();
-        //std::chrono::duration<double> elapsed2 = end2 - start2;
-        //qDebug() << "Elapsed time for moranParameters: " << elapsed2.count();
-
-        //auto start3 = std::chrono::high_resolution_clock::now();
 
         moranVector.clear();
         moranVector.resize(dataMatrix.cols());
@@ -531,35 +491,18 @@ namespace corrFilter
             // Check if zScore is NaN   
             if (std::isnan(zScore)) {
                 zScore = 0;
-                //qDebug() << "Gene name: " << _enabledDimNames[i] << " Moran's I: " << result[0] << " sd: " << sd << " Z-score: nan";
             }
 
-            //qDebug() << "Gene name: " << _enabledDimNames[i] << " Moran's I: " << result[0] << " sd: " << sd << " Z-score: " << zScore;
             moranVector[i] = zScore;
         }
-
-        //auto end3 = std::chrono::high_resolution_clock::now();
-        //std::chrono::duration<double> elapsed3 = end3 - start3;
-        //qDebug() << "Elapsed time for computeMoranVector: " << elapsed3.count();
 
         qDebug() << "Compute moran's I finished...";
 
         // normalize the correlation vector to 0 to 1for plotting in the bar chart
-        //auto start4 = std::chrono::high_resolution_clock::now();
 
         //float minCorr = *std::min_element(moranVector.begin(), moranVector.end());
         //float maxCorr = *std::max_element(moranVector.begin(), moranVector.end());
-        ////qDebug() << "minCorr: " << minCorr << " maxCorr: " << maxCorr;
 
-        //for (int i = 0; i < moranVector.size(); ++i) {
-        //    moranVector[i] = (moranVector[i] - minCorr) / (maxCorr - minCorr);
-        //}
-
-        ////auto end4 = std::chrono::high_resolution_clock::now();
-        ////std::chrono::duration<double> elapsed4 = end4 - start4;
-        ////qDebug() << "Elapsed time for normalize: " << elapsed4.count();
-
-        //qDebug() << "Normalize moran's I finished...";
     }
 
     void Moran::computeMoranVector(const DataMatrix& dataMatrix, const std::vector<float>& xPositions, const std::vector<float>& yPositions, const std::vector<float>& zPositions, std::vector<float>& moranVector)
@@ -567,8 +510,6 @@ namespace corrFilter
         // 3D cluster with mean position
         qDebug() << "Compute moran's I started...";
         std::vector<std::vector<float>> distanceMat = computeWeightMatrix(xPositions, yPositions, zPositions);
-        //qDebug() << "Compute distance matrix finished...";
-        //qDebug() << "distanceMat[0][0] " << distanceMat[0][0] << " distanceMat[0][1] " << distanceMat[0][1];
 
         // compute weight-related parameters 
         float W, S1, S2, S4, S5;
@@ -597,10 +538,8 @@ namespace corrFilter
             // Check if zScore is NaN   
             if (std::isnan(zScore)) {
                 zScore = 0;
-                //qDebug() << "Gene name: " << _enabledDimNames[i] << " Moran's I: " << result[0] << " sd: " << sd << " Z-score: nan";
             }
 
-            //qDebug() << "Gene name: " << _enabledDimNames[i] << " Moran's I: " << result[0] << " sd: " << sd << " Z-score: " << zScore;
             moranVector[i] = zScore;
         }
         qDebug() << "Compute moran's I finished...";
@@ -608,16 +547,10 @@ namespace corrFilter
         // normalize the correlation vector to 0 to 1for plotting in the bar chart
         //float minCorr = *std::min_element(moranVector.begin(), moranVector.end());
         //float maxCorr = *std::max_element(moranVector.begin(), moranVector.end());
-        ////qDebug() << "minCorr: " << minCorr << " maxCorr: " << maxCorr;
         //// output the index of min and max correlation
         //int minIndex = std::distance(moranVector.begin(), std::min_element(moranVector.begin(), moranVector.end()));
         //int maxIndex = std::distance(moranVector.begin(), std::max_element(moranVector.begin(), moranVector.end()));
-        ////qDebug() << "minIndex: " << minIndex << " maxIndex: " << maxIndex;
 
-        //for (int i = 0; i < moranVector.size(); ++i) {
-        //    moranVector[i] = (moranVector[i] - minCorr) / (maxCorr - minCorr);
-        //}
-        //qDebug() << "Normalize moran's I finished...";
     }
 
     void Diff::computeDiff(const DataMatrix& selectionDataMatrix, const DataMatrix& allDataMatrix, std::vector<float>& diffVector)
@@ -637,7 +570,6 @@ namespace corrFilter
         }
         else 
             contrast.setZero(); 
-
 
         diffVector.clear();
         diffVector.assign(contrast.data(), contrast.data() + contrast.size());
@@ -690,4 +622,3 @@ namespace corrFilter
     }
 
 }
-

@@ -42,54 +42,48 @@ set(PLUGIN
     src/GeneSurferPlugin.cpp
     src/ChartWidget.h
     src/ChartWidget.cpp
-	src/ScatterView.h
+    src/ScatterView.h
     src/ScatterView.cpp
-	src/TableWidget.h
-    src/TableWidget.cpp
-	PluginInfo.json
+    PluginInfo.json
 )
 
 set(Compute
     src/Compute/DataMatrix.cpp
     src/Compute/DataMatrix.h
-    src/Compute/DataStore.cpp
-    src/Compute/DataStore.h
     src/Compute/DataTransformations.cpp
     src/Compute/DataTransformations.h
-    src/Compute/EnrichmentAnalysis.cpp
-    src/Compute/EnrichmentAnalysis.h
-	src/Compute/CorrFilter.cpp
+    src/Compute/CorrFilter.cpp
     src/Compute/CorrFilter.h
-	src/Compute/DataSubset.cpp
+    src/Compute/DataSubset.cpp
     src/Compute/DataSubset.h
 )
 
 set(Actions
     src/Actions/SettingsAction.cpp
     src/Actions/SettingsAction.h
-	src/Actions/CorrelationModeAction.cpp
+    src/Actions/CorrelationModeAction.cpp
     src/Actions/CorrelationModeAction.h
-	src/Actions/PointPlotAction.cpp
+    src/Actions/PointPlotAction.cpp
     src/Actions/PointPlotAction.h
-	src/Actions/PositionAction.cpp
+    src/Actions/PositionAction.cpp
     src/Actions/PositionAction.h
-	src/Actions/SingleCellModeAction.cpp
+    src/Actions/SingleCellModeAction.cpp
     src/Actions/SingleCellModeAction.h
-	src/Actions/ClusteringAction.cpp
+    src/Actions/ClusteringAction.cpp
     src/Actions/ClusteringAction.h
-	src/Actions/DimensionSelectionAction.cpp
+    src/Actions/DimensionSelectionAction.cpp
     src/Actions/DimensionSelectionAction.h
-	src/Actions/EnrichmentAction.cpp
-	src/Actions/EnrichmentAction.h
-	src/Actions/SectionAction.cpp
-	src/Actions/SectionAction.h
+    src/Actions/EnrichmentAction.cpp
+    src/Actions/EnrichmentAction.h
+    src/Actions/SectionAction.cpp
+    src/Actions/SectionAction.h
 )
 
 
 set(WEB
     res/chart/bar_chart.html
     res/chart/bar_chart.tools.js
-	res/chart/d3.v4.js
+    res/chart/d3.v4.js
     res/js_libs/qwebchannel.tools.js
 )
 

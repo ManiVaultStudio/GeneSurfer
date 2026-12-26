@@ -19,16 +19,10 @@ ChartCommObject::ChartCommObject() :
 void ChartCommObject::js_qt_passSelectionToQt(const QString& data){
     _selectedIDsFromJS.clear();
 
-    //if (!data.isEmpty())
-    //{
-        //qDebug() << "ChartCommObject::js_qt_passSelectionToQt: Selected item:" << data;
-    //}    
     
     // Notify ManiVault core and thereby other plugins about new selection
     emit passSelectionToCore(data);
 }
-
-
 
 // =============================================================================
 // ChartWidget
@@ -65,5 +59,3 @@ void ChartWidget::onWebPageFullyLoaded()
     qDebug() << "ChartWidget::onWebPageLoaded: Web page loaded.";
     _geneSurferPlugin->convertDataAndUpdateChart();
 }
-
-

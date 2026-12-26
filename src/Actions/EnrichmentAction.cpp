@@ -1,6 +1,6 @@
 #include "EnrichmentAction.h"
-#include "src/GeneSurferPlugin.h"
 
+#include <util/StyledIcon.h>
 
 using namespace mv::gui;
 
@@ -11,7 +11,6 @@ EnrichmentAction::EnrichmentAction(QObject* parent, const QString& title) :
 {
     setToolTip("Enrichment API");
     setIcon(mv::util::StyledIcon("wrench"));
-    //setConfigurationFlag(WidgetAction::ConfigurationFlag::ForceExpandedInGroup);
     setLabelSizingType(LabelSizingType::Auto);
 
     _enrichmentAPIPickerAction.setToolTip("Enrichment analysis API");
@@ -23,14 +22,7 @@ EnrichmentAction::EnrichmentAction(QObject* parent, const QString& title) :
     _speciesPickerAction.initialize(QStringList({ "Mus musculus", "Homo sapiens" }), "Mus musculus");
     addAction(&_speciesPickerAction);
 
-    auto geneSurferPlugin = dynamic_cast<GeneSurferPlugin*>(parent->parent());
-    if (geneSurferPlugin == nullptr)
-        return;
-
-    connect(&_enrichmentAPIPickerAction, &OptionAction::currentTextChanged, this, [this, geneSurferPlugin]{
-        //qDebug() << "Enrichment API changed to: " << _enrichmentAPIPickerAction.getCurrentText();
-        geneSurferPlugin->updateEnrichmentAPI();
-
+    connect(&_enrichmentAPIPickerAction, &OptionAction::currentTextChanged, this, [this] {
         if (_enrichmentAPIPickerAction.getCurrentText() == "gProfiler")
         {
             _speciesPickerAction.setEnabled(true);
@@ -43,11 +35,7 @@ EnrichmentAction::EnrichmentAction(QObject* parent, const QString& title) :
             _speciesPickerAction.setOptions(QStringList({ "None"}));
             _speciesPickerAction.setCurrentText("None");
         }
-        });
-
-    connect(&_speciesPickerAction, &OptionAction::currentTextChanged, this, [this, geneSurferPlugin] {
-        geneSurferPlugin->updateEnrichmentSpecies();
-        });
+    });
 }
 
 void EnrichmentAction::fromVariantMap(const QVariantMap& variantMap)

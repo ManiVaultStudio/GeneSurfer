@@ -42,8 +42,6 @@ ScatterView::ScatterView(GeneSurferPlugin* geneSurferPlugin) :
     //setFocusPolicy(Qt::ClickFocus);
     //setMinimumHeight(200);
 
-
-
     _pointRenderer.setPointScaling(Relative);
     _pointRenderer.setPointSize(3.5f);
 
@@ -80,7 +78,8 @@ ScatterView::ScatterView(GeneSurferPlugin* geneSurferPlugin) :
 
 ScatterView::~ScatterView()
 {
-    disconnect(QOpenGLWidget::context(), &QOpenGLContext::aboutToBeDestroyed, this, &ScatterView::cleanup);
+    if (auto* glContext = context())
+        disconnect(glContext, &QOpenGLContext::aboutToBeDestroyed, this, &ScatterView::cleanup);
     cleanup();
 }
 
@@ -134,14 +133,6 @@ void ScatterView::setScalars(const Eigen::Block<Eigen::MatrixXf, -1, 1, true>& s
 
     update();
 }
-
-//void ScatterView::setColors(const std::vector<Vector3f>& colors)
-//{
-//    _pointRenderer.setColors(colors);
-//    _pointRenderer.setScalarEffect(PointEffect::None);
-//
-//    update();
-//}
 
 void ScatterView::setBackgroundColor(QColor color)
 {
@@ -236,7 +227,6 @@ namespace {
         return m;
     }
 }
-
 
 void ScatterView::paintGL()
 {
@@ -353,11 +343,13 @@ void ScatterView::setColorMapRange(const float& min, const float& max)
 
 void ScatterView::cleanup()
 {
-    qDebug() << "Deleting projection view, performing clean up...";
+    if (!_isInitialized || !context() || !context()->isValid())
+        return;
     _isInitialized = false;
 
     makeCurrent();
     _pointRenderer.destroy();
+    doneCurrent();
 }
 
 bool ScatterView::eventFilter(QObject* target, QEvent* event)
@@ -394,7 +386,6 @@ bool ScatterView::eventFilter(QObject* target, QEvent* event)
         currentSliceIndex = std::max(std::min(currentSliceIndex, (int)_geneSurferPlugin->getSliceDataset()->getClusters().size() - 1), 0);
 
         _geneSurferPlugin->updateSlice(currentSliceIndex);
-
 
         break;
     }

@@ -4,8 +4,6 @@
 
 using namespace mv::gui;
 
-class GeneSurferPlugin;
-
 /**
  * Enrichment action class
  *

@@ -16,14 +16,11 @@ ClusteringAction::ClusteringAction(QObject* parent, const QString& title) :
     //addAction(&_numClusterAction);
     addAction(&_numGenesThresholdAction);
 
-    //_numClusterAction.setToolTip("Number of clusters");
-    //_numGenesThresholdAction.setToolTip("Number of filtered genes");
     _numGenesThresholdAction.setToolTip("Number of filtered dimensions");
 
     // hide the slider, only show the spinbox
     //_numClusterAction.setDefaultWidgetFlags(IntegralAction::SpinBox);
     _numGenesThresholdAction.setDefaultWidgetFlags(IntegralAction::SpinBox);
-
 
     auto geneSurferPlugin = dynamic_cast<GeneSurferPlugin*>(parent->parent());
     if (geneSurferPlugin == nullptr)
@@ -32,7 +29,6 @@ ClusteringAction::ClusteringAction(QObject* parent, const QString& title) :
    /* connect(&_numClusterAction, &IntegralAction::valueChanged, [this, geneSurferPlugin](int32_t val) {
             geneSurferPlugin->updateNumCluster();
      });*/
-
 
     // Debounce timer for the number of genes threshold action
     _NRangeDebounceTimer.setSingleShot(true);
@@ -45,10 +41,6 @@ ClusteringAction::ClusteringAction(QObject* parent, const QString& title) :
     connect(&_NRangeDebounceTimer, &QTimer::timeout, this, [this, geneSurferPlugin]() {
         geneSurferPlugin->updateCorrThreshold(); 
         });
-
-    //connect(&_numGenesThresholdAction, &IntegralAction::valueChanged, [this, geneSurferPlugin](float val) {
-    //    geneSurferPlugin->updateCorrThreshold();
-    //    });
 
     connect(&geneSurferPlugin->getPositionSourceDataset(), &Dataset<Points>::changed, this, [this, geneSurferPlugin]() {
         _numGenesThresholdAction.setMaximum(static_cast<int>(geneSurferPlugin->getPositionSourceDataset()->getDimensionsPickerAction().getEnabledDimensions().size()));

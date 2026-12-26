@@ -2,14 +2,11 @@
 
 #include <ViewPlugin.h>
 
-#include "Compute/DataStore.h"
 #include "Compute/DataMatrix.h"
-#include "Compute/EnrichmentAnalysis.h"
 #include "Compute/CorrFilter.h"
 #include "Compute/DataSubset.h"
 
 #include "Actions/SettingsAction.h"
-#include "TableWidget.h"
 
 #include <actions/HorizontalToolbarAction.h>
 #include <actions/ColorMap1DAction.h>
@@ -23,8 +20,6 @@
 #include <fastcluster.h>
 
 #include <QWidget>
-#include <QNetworkReply>
-#include <QTableWidgetItem>
 
 #include <QFileDialog>
 
@@ -76,10 +71,10 @@ public:
     /** update the selected dim in the scatter plot */
     void updateSelectedDim();
 
-    /** Update the point size of _scatterViews and _dimView */
+    /** Update the point size of _scatterViews and the dimension view */
     void updateScatterPointSize();
 
-    /** Update the opacity of non-flooded nodes in _scatterViews and _dimView */
+    /** Update the opacity of non-flooded nodes in _scatterViews and the dimension view */
     void updateScatterOpacity();
 
     void updateSlice(int sliceIndex);
@@ -96,7 +91,7 @@ public:
     /** Load the average expression of each cluster */
     void loadAvgExpression();
 
-    /** Update the color of _dimView */
+    /** Update the color of the dimension view */
     void updateShowDimension();
 
     /** Update the selection of mouse in GradientViewer */
@@ -107,7 +102,6 @@ public:
 public slots:
     /** Converts ManiVault's point data to a json-like data structure that Qt can pass to the JS code */
     void convertDataAndUpdateChart();
-
 
 private:
     /** Published selections received from the JS side to ManiVault's core */
@@ -121,14 +115,11 @@ private:
     /** Update the color scalars in _scatterViews */
     void updateScatterColors();
 
-    /** Update the _dimView */
+    /** Update the dimension view */
     void updateDimView(const QString& selectedDim);
 
     /** count distribution of labels within floodfill */
     void countLabelDistribution();
-
-    /** Match the annotations labels in ST and acRNA-seq data in the floodfill*/
-    void matchLabelInSubset();
 
     /** load data for labels from ST dataset - work with computing avg*/
     void loadLabelsFromSTDataset();
@@ -149,16 +140,11 @@ private:
 
     void loadLabelsFromSTDatasetFromFileForRNA();
 
-    void matchLabelInSubsetForRNA();
-
     void updateMappedDatasets();
 
 private:
 
-    DataStorage                        _dataStore;// TODO: not used in ATAC viewer, remove all ref
-
     ChartWidget*                       _chartWidget;             // WebWidget that sets up the HTML page - bar chart
-    MyTableWidget*                     _tableWidget;             // Customized table widget for enrichment analysis
     DropWidget*                        _dropWidget;              // Widget for drag and drop behavior
 
     // Data
@@ -174,7 +160,6 @@ private:
     Dataset<Points>                    _floodFillDataset;        // Dataset for flood fill
     std::vector<int>                   _sortedFloodIndices;      // Spatially sorted indices of flood fill at the current cursor position
     std::vector<int>                   _sortedWaveNumbers;       // Spatially sorted wave numbers of flood fill at the current cursor position
-    Eigen::MatrixXf                    _subsetData;              // Subset of flooded data, sorted spatially
     DataSubset                         _computeSubset;             // Flood subset computing
 
     // Filtering genes based on correlation
@@ -190,25 +175,14 @@ private:
     std::map<int, int>                 _numGenesInCluster;        // Number of genes in each gene-set cluster
 
     // Interaction
-    //int                                _selectedClusterIndex;
-    int                                _selectedDimIndex;        // Current selected dimension index for _dimView
-
-    //std::vector<std::vector<float>>    _colorScalars;            // Scalars for the color of each scatter view
-    //Dataset<Points>                    _clusterScalars;          // Scalars for plotting in volume viewer
+    int                                _selectedDimIndex;        // Current selected dimension index for the dimension view
 
     // 3D data
     int                                _currentSliceIndex = 0;   // Current slice index for 3D slice dataset
     mv::Dataset<Clusters>                  _sliceDataset;            // Dataset for 3D slices
     std::vector<int>                   _onSliceIndices;          // Pt indices on the current slice
     std::vector<int>                   _onSliceFloodIndices;     // Flood indices on the slice
-    std::vector<int>                   _onSliceWaveNumbers;      // Wave numbers on the slice
     std::vector<bool>                  _isFloodOnSlice;          // Direct mapping for flood indices on the slice
-    Eigen::MatrixXf                    _subsetData3D;            // Subset of flooded data 3D
-
-    // Enrichment Analysis
-    EnrichmentAnalysis*                _client;                  // Enrichment analysis client 
-    QVariantList                       _enrichmentResult;        // Cached enrichment analysis result, in case the user clicks on one cell
-    QString                            _currentEnrichmentSpecies = "mmusculus"; // current enrichment species
 
     // Single cell data
     Dataset<Points>                    _avgExprDataset;          // Point dataset for average expression of each cluster
@@ -217,7 +191,6 @@ private:
     std::vector<QString>               _geneNamesAvgExpr;        // From avg expr single cell data    
     bool                               _avgExprDatasetExists = false; // Whether the avg expression dataset exists   
 
-    QMap<QString, QStringList>         _simplifiedToIndexGeneMapping; // Map for simplified gene names to extra indexed gene names - for duplicate gene symbols 
     std::vector<QString>               _clusterNamesAvgExpr;     // From avg expr single cell data
     std::unordered_map<QString, int>   _clusterAliasToRowMap;    // Map label (QString) to row index in _avgExpr
     std::vector<QString>               _cellLabels;              // Labels for each point in ST
@@ -232,25 +205,20 @@ private:
     bool                               _loadingFromProject = false;
     AvgExpressionStatus                _avgExprStatus = AvgExpressionStatus::NONE;
     QString                            _selectedDimName = "NoneSelected"; // selected dimension name of _selectedDimIndex
-    QString                            _currentEnrichmentAPI = "gProfiler"; // current enrichment API, initialized to gProfiler
     bool                               _selectedByFlood = false; // false: selected by floodfill, true: selected by selection
 
     // For directional searching between ATAC-seq and RNA-seq data
     bool                               _ATACtoRNA = false;          // whether to match the labels from ATAC-seq to RNA-seq data
     mv::Dataset<Points>                _avgExprDatasetRNA;          // RNA-seq Point dataset for average expression of each cluster
     Eigen::MatrixXf                    _avgExprRNA;                 // Average expression of each cluster
-    //Eigen::MatrixXf                    _subsetDataAvgOriRNA;        // Subset of average expression of each cluster - NOT weighted 
     std::vector<QString>               _geneNamesAvgExprRNA;        // From avg expr single cell data    
-    bool                               _avgExprDatasetExistsRNA = false; // TODO: better naming
     AvgExpressionStatus                _avgExprStatusRNA = AvgExpressionStatus::LOADED;
     std::vector<QString>               _clusterNamesAvgExprRNA;     // From avg expr single cell data, should be same order as each row in dataset?
     Eigen::VectorXf                    _countsAllRNA;               // counts for each label within the entire dataset - same order as avgExprRNA row
     QString                            _queryDimensionForATACRNA; // seed used in searching RNA-ATAC correspondence
 
     mv::Dataset<Points> _mappedRNAonSpatialDataset; // dataset for mapped RNA data on spatial domain
-    //mv::Dataset<Points> _mappedRNAonUMAPDataset; // dataset for mapped RNA data on UMAP
     mv::Dataset<Points> _mappedATAConSpatialDataset; // dataset for mapped ATAC data on spatial domain
-    //mv::Dataset<Points> _mappedATAConUMAPDataset; // dataset for mapped ATAC data on UMAP
 
     TriggerAction                      _saveToCsvAction;         // Action to save barchart rank to a csv file
 
@@ -281,14 +249,9 @@ public:
 public: 
     void setAvgExpressionStatus(AvgExpressionStatus status) { _avgExprStatus = status; }
 
-    void updateEnrichmentAPI();
-
     void setEnrichmentAPI(QString apiName);
 
     void setEnrichmentAPIOptions(QStringList options);
-
-    void updateEnrichmentSpecies();
-
 
 public: 
     /** Get reference to the scatter plot widget */
@@ -312,7 +275,6 @@ signals:
 
 protected:
     std::vector<ScatterView*>    _scatterViews;           // scatter plots for cluster images
-    ScatterView*                 _dimView;                // scatter plot for selected dimensions
     SettingsAction               _settingsAction;         // Settings action
     ColorMap1DAction             _colorMapAction;         // Color map action
     HorizontalToolbarAction      _primaryToolbarAction;   // Horizontal toolbar for primary content 

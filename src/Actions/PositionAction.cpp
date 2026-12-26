@@ -19,7 +19,6 @@ PositionAction::PositionAction(QObject* parent, const QString& title) :
     _xDimensionPickerAction.setToolTip("X dimension");
     _yDimensionPickerAction.setToolTip("Y dimension");
 
-
     auto geneSurferPlugin = dynamic_cast<GeneSurferPlugin*>(parent->parent());
     if (geneSurferPlugin == nullptr)
         return;
@@ -55,39 +54,6 @@ connect(&_xDimensionPickerAction, &DimensionPickerAction::currentDimensionIndexC
      // TO DO: how do the following work? - end
 
 }
-
-
-// void CorrelationModeAction::connectToPublicAction(WidgetAction* publicAction, bool recursive)
-// {
-    // auto publicCorrelationModeAction = dynamic_cast<CorrelationModeAction*>(publicAction);
-
-    // Q_ASSERT(publicCorrelationModeAction != nullptr);
-
-    // if (publicCorrelationModeAction == nullptr)
-        // return;
-
-    // if (recursive) {
-        // actions().connectPrivateActionToPublicAction(&_scatterPlotAction, &publicCorrelationModeAction->getScatterPlotAction(), recursive);
-        // actions().connectPrivateActionToPublicAction(&_densityPlotAction, &publicCorrelationModeAction->getDensityPlotAction(), recursive);
-        // actions().connectPrivateActionToPublicAction(&_contourPlotAction, &publicCorrelationModeAction->getContourPlotAction(), recursive);
-    // }
-
-    // OptionAction::connectToPublicAction(publicAction, recursive);
-// }
-
-// void CorrelationModeAction::disconnectFromPublicAction(bool recursive)
-// {
-    // if (!isConnected())
-        // return;
-
-    // if (recursive) {
-        // actions().disconnectPrivateActionFromPublicAction(&_scatterPlotAction, recursive);
-        // actions().disconnectPrivateActionFromPublicAction(&_densityPlotAction, recursive);
-        // actions().disconnectPrivateActionFromPublicAction(&_contourPlotAction, recursive);
-    // }
-
-    // OptionAction::disconnectFromPublicAction(recursive);
-// }
 
 void PositionAction::fromVariantMap(const QVariantMap& variantMap)
 {

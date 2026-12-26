@@ -25,7 +25,7 @@ signals:
     //void qt_js_setDataAndPlotInJS(const QVariantList& data);
     void qt_js_setDataAndPlotInJS(const QVariantMap& dataMap);
 
-    void qt_js_highlightInJS(QVariantList& dimensions);
+    void qt_js_highlightInJS(const QVariantList& dimensions);
 
     // Signals Qt internal
     // Used to inform the plugin about new selection: the plugin class then updates ManiVault's core

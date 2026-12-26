@@ -19,7 +19,6 @@ PointPlotAction::PointPlotAction(QObject* parent, const QString& title) :
     _pointSizeAction.setToolTip("Size of individual points");
     _pointOpacityAction.setToolTip("Opacity of individual points");
 
-
     auto geneSurferPlugin = dynamic_cast<GeneSurferPlugin*>(parent->parent());
     if (geneSurferPlugin == nullptr)
         return;
@@ -33,40 +32,6 @@ PointPlotAction::PointPlotAction(QObject* parent, const QString& title) :
      });
 
 }
-
-
-
-// void CorrelationModeAction::connectToPublicAction(WidgetAction* publicAction, bool recursive)
-// {
-    // auto publicCorrelationModeAction = dynamic_cast<CorrelationModeAction*>(publicAction);
-
-    // Q_ASSERT(publicCorrelationModeAction != nullptr);
-
-    // if (publicCorrelationModeAction == nullptr)
-        // return;
-
-    // if (recursive) {
-        // actions().connectPrivateActionToPublicAction(&_scatterPlotAction, &publicCorrelationModeAction->getScatterPlotAction(), recursive);
-        // actions().connectPrivateActionToPublicAction(&_densityPlotAction, &publicCorrelationModeAction->getDensityPlotAction(), recursive);
-        // actions().connectPrivateActionToPublicAction(&_contourPlotAction, &publicCorrelationModeAction->getContourPlotAction(), recursive);
-    // }
-
-    // OptionAction::connectToPublicAction(publicAction, recursive);
-// }
-
-// void CorrelationModeAction::disconnectFromPublicAction(bool recursive)
-// {
-    // if (!isConnected())
-        // return;
-
-    // if (recursive) {
-        // actions().disconnectPrivateActionFromPublicAction(&_scatterPlotAction, recursive);
-        // actions().disconnectPrivateActionFromPublicAction(&_densityPlotAction, recursive);
-        // actions().disconnectPrivateActionFromPublicAction(&_contourPlotAction, recursive);
-    // }
-
-    // OptionAction::disconnectFromPublicAction(recursive);
-// }
 
 void PointPlotAction::fromVariantMap(const QVariantMap& variantMap)
 {

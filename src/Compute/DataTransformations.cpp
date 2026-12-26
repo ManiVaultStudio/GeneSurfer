@@ -5,17 +5,15 @@ void standardizeData(DataMatrix& dataMatrix, std::vector<float>& variances)
     int numPoints = dataMatrix.rows();
     int numDimensions = dataMatrix.cols();
 
-    std::vector<float> means(numDimensions);
-    variances.resize(numDimensions);
+    variances.assign(numDimensions, 0.0f);
+    if (numPoints == 0)
+        return;
 
 #pragma omp parallel for
     for (int d = 0; d < numDimensions; d++)
     {
         // Compute mean
         float mean = dataMatrix.col(d).mean();
-
-        //mean /= numPoints;
-        means[d] = mean;
 
         // Compute variance
         variances[d] = (dataMatrix.col(d).array() - mean).square().sum() / numPoints;
@@ -33,16 +31,16 @@ void standardizeData(DataMatrix& dataMatrix, std::vector<float>& variances)
         }
     }
 
-    //// Print means and variances
-    //for (int d = 0; d < numDimensions; d++)
-    //    std::cout << "Mean " << d << " " << means[d] << std::endl;
-    //for (int d = 0; d < numDimensions; d++)
-    //    std::cout << "Variance " << d << " " << variances[d] << std::endl;
+
 }
 
 void normalizeData(const DataMatrix& dataMatrix, std::vector<std::vector<float>>& normalizedData)
 {
-    normalizedData.resize(dataMatrix.cols(), std::vector<float>(dataMatrix.rows()));
+    normalizedData.resize(dataMatrix.cols());
+    for (auto& column : normalizedData)
+        column.resize(dataMatrix.rows());
+    if (dataMatrix.rows() == 0)
+        return;
 #pragma omp parallel for
     for (int d = 0; d < dataMatrix.cols(); d++)
     {
@@ -62,6 +60,8 @@ void normalizeData(const DataMatrix& dataMatrix, std::vector<std::vector<float>>
 void normalizeDataEigen(const DataMatrix& dataMatrix, DataMatrix& normalizedDataMatrix)
 {
     normalizedDataMatrix.resize(dataMatrix.rows(), dataMatrix.cols());
+    if (dataMatrix.rows() == 0)
+        return;
     
 #pragma omp parallel for
     for (int d = 0; d < dataMatrix.cols(); d++)

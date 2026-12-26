@@ -1,7 +1,7 @@
 #include "DataSubset.h"
 #include <ManiVaultStudio/StreamedPointData.h>
 
-#include <set>
+#include <unordered_set>
 
 void DataSubset::updateFloodFill(mv::Dataset<Points> floodFillDataset, const int numPoints, std::vector<int>& floodIndices, std::vector<int>& waveNumbers, std::vector<bool>& isFloodIndex)
 {   // for 2D data
@@ -41,7 +41,6 @@ void DataSubset::processFloodFillDataset(mv::Dataset<Points> floodFillDataset, s
     // get flood fill nodes from the core
     std::vector<float> floodNodesWave(floodFillDataset->getNumPoints());
     mv::streamed_point_data::copyColumn(floodFillDataset, floodNodesWave, 0);
-    //qDebug() << "DataSubset::processFloodFillDataset(): floodNodesWave size: " << floodNodesWave.size();
 
     // process the selected flood-fill 
     floodIndices.clear();
@@ -59,7 +58,10 @@ void DataSubset::processFloodFillDataset(mv::Dataset<Points> floodFillDataset, s
         }
     }
 
-    int maxWaveNumber = std::max_element(waveNumbers.begin(), waveNumbers.end())[0];
+    if (waveNumbers.empty())
+        return;
+
+    const int maxWaveNumber = waveNumbers.back();
 
     for (int i = 0; i < waveNumbers.size(); ++i) {
         waveNumbers[i] = maxWaveNumber + 1 - waveNumbers[i];
@@ -86,24 +88,22 @@ void DataSubset::updateIsFloodIndex(const int numPoints, const std::vector<int>&
 void DataSubset::updateFloodFillOnSlice(const std::vector<bool>& isFloodIndex, const std::vector<int>& floodIndices, const std::vector<int>& onSliceIndices, std::vector<bool>& isFloodOnSlice, std::vector<int>& onSliceFloodIndices)
 {
     
-    isFloodOnSlice.clear();
-    isFloodOnSlice.resize(onSliceIndices.size(), false);
-    for (int i = 0; i < onSliceIndices.size(); i++)
-    {
-        isFloodOnSlice[i] = isFloodIndex[onSliceIndices[i]];
-    }
-
-    //qDebug() << "DataSubset::updateIsFloodOnSlice(): _isFloodOnSlice size" << isFloodOnSlice.size();
-  
-    onSliceFloodIndices.clear();   
-    std::set<int> sliceIndicesSet(onSliceIndices.begin(), onSliceIndices.end());
-    for (int i = 0; i < floodIndices.size(); ++i) {
-        if (sliceIndicesSet.find(floodIndices[i]) != sliceIndicesSet.end()) {
-            onSliceFloodIndices.push_back(floodIndices[i]);
+    isFloodOnSlice.assign(onSliceIndices.size(), false);
+    std::unordered_set<int> sliceIndices;
+    sliceIndices.reserve(onSliceIndices.size());
+    for (std::size_t i = 0; i < onSliceIndices.size(); ++i) {
+        const int index = onSliceIndices[i];
+        if (index >= 0 && static_cast<std::size_t>(index) < isFloodIndex.size()) {
+            isFloodOnSlice[i] = isFloodIndex[index];
+            sliceIndices.insert(index);
         }
     }
 
-    //qDebug() << "DataSubset::updateIsFloodOnSlice(): _onSliceFloodIndices size" << onSliceFloodIndices.size();
+    onSliceFloodIndices.clear();
+    for (int index : floodIndices) {
+        if (sliceIndices.count(index))
+            onSliceFloodIndices.push_back(index);
+    }
 }
 
 void DataSubset::updateSelectedData(mv::Dataset<Points> positionDataset, mv::Dataset<Points> selection, std::vector<int>& floodIndices, std::vector<int>& waveNumbers, std::vector<bool>& isFloodIndex)
@@ -111,73 +111,32 @@ void DataSubset::updateSelectedData(mv::Dataset<Points> positionDataset, mv::Dat
     std::vector<bool> selected;
     positionDataset->selectedLocalIndices(selection->indices, selected);
 
-    floodIndices.clear();
-    waveNumbers.clear();
-    isFloodIndex.clear();
-
-    // TODO: check if the values in indices are within range of int
     floodIndices.assign(selection->indices.begin(), selection->indices.end());
-
-    waveNumbers.resize(floodIndices.size(), 1);// fake wave numbers to avoid crash
-
-    isFloodIndex.resize(positionDataset->getNumPoints(), 0);
-    for (std::size_t i = 0; i < selected.size(); i++)
-        isFloodIndex[i] = selected[i] ? 1 : 0;
+    waveNumbers.assign(floodIndices.size(), 1);
+    selected.resize(positionDataset->getNumPoints(), false);
+    isFloodIndex = std::move(selected);
 }
 
 void DataSubset::updateSelectedData(mv::Dataset<Points> positionDataset, mv::Dataset<Points> selection, const std::vector<int>& onSliceIndices, std::vector<int>& floodIndices, std::vector<int>& waveNumbers, std::vector<bool>& isFloodIndex, std::vector<bool>& isFloodOnSlice, std::vector<int>& onSliceFloodIndices)
 {   // for 3D data
-    std::vector<bool> selected;
-    positionDataset->selectedLocalIndices(selection->indices, selected);
-
-    floodIndices.clear();
-    waveNumbers.clear();
-    isFloodIndex.clear();
-
-    // TODO: check if the values in indices are within range of int
-    floodIndices.assign(selection->indices.begin(), selection->indices.end());
-
-    waveNumbers.resize(floodIndices.size(), 1);// fake wave numbers to avoid crash
-
-    isFloodIndex.resize(positionDataset->getNumPoints(), 0);
-    for (std::size_t i = 0; i < selected.size(); i++)
-        isFloodIndex[i] = selected[i] ? 1 : 0;
-
-    // additional part for 3D data
-    isFloodOnSlice.clear();
-    onSliceFloodIndices.clear();
-
-    isFloodOnSlice.resize(onSliceIndices.size(), false);
-    for (int i = 0; i < onSliceIndices.size(); i++)
-    {
-        isFloodOnSlice[i] = isFloodIndex[onSliceIndices[i]];
-    }
-
-    std::set<int> sliceIndicesSet(onSliceIndices.begin(), onSliceIndices.end());
-    for (int i = 0; i < floodIndices.size(); ++i) {
-        if (sliceIndicesSet.find(floodIndices[i]) != sliceIndicesSet.end()) {
-            onSliceFloodIndices.push_back(floodIndices[i]);
-        }
-    }
+    updateSelectedData(positionDataset, selection, floodIndices, waveNumbers, isFloodIndex);
+    updateFloodFillOnSlice(isFloodIndex, floodIndices, onSliceIndices, isFloodOnSlice, onSliceFloodIndices);
 }
 
 void DataSubset::computeSubsetData(const DataMatrix& dataMatrix, const std::vector<int>& indices, DataMatrix& subsetDataMatrix)
 {
-    if (indices.empty()) {
-        qDebug() << "WARNING: DataSubset::computeSubsetData(): empty indices";
-        return;
-    }
-
-    int rows = indices.size();
-    int cols = dataMatrix.cols();
-
+    const auto rows = static_cast<Eigen::Index>(indices.size());
+    const auto cols = dataMatrix.cols();
     subsetDataMatrix.resize(rows, cols);
 
 #pragma omp parallel for
-    for (int i = 0; i < rows; ++i)
+    for (Eigen::Index i = 0; i < rows; ++i)
     {
         int index = indices[i];
-        subsetDataMatrix.row(i) = dataMatrix.row(index);
+        if (index >= 0 && index < dataMatrix.rows())
+            subsetDataMatrix.row(i) = dataMatrix.row(index);
+        else
+            subsetDataMatrix.row(i).setZero();
     }
 }
 
@@ -195,7 +154,7 @@ void DataSubset::computeSubsetDataAvgExpr(const DataMatrix& dataMatrix, const st
     {
         const auto it = clusterToRowMap.find(clusterNames[row]);
 
-        if (it == clusterToRowMap.end())
+        if (it == clusterToRowMap.end() || it->second < 0 || it->second >= dataMatrix.rows())
         {
             qDebug() << "Error: clusterName" << clusterNames[row] << "not found in clusterToRowMap";
 
@@ -206,6 +165,8 @@ void DataSubset::computeSubsetDataAvgExpr(const DataMatrix& dataMatrix, const st
 
         sourceRows[row] = static_cast<std::uint64_t>(it->second);
     }
+
+    const auto numRowsInMatrix = static_cast<std::uint64_t>(dataMatrix.rows());
 
     // parallelize over columns
     const auto ompNumColumns = static_cast<std::int64_t>(numColumns);
@@ -223,10 +184,7 @@ void DataSubset::computeSubsetDataAvgExpr(const DataMatrix& dataMatrix, const st
         {
             const auto sourceRow = sourceRows[row];
 
-            if (sourceRow != std::numeric_limits<std::uint64_t>::max())
-            {
-                destination[row] = source[sourceRow];
-            }
+            destination[row] = sourceRow < numRowsInMatrix ? source[sourceRow] : 0.0f;
         }
     }
 }

@@ -97,15 +97,10 @@ void SettingsAction::fromVariantMap(const QVariantMap& variantMap)
         mv::Dataset pickedDataset = mv::data().getDataset(avgExprDataset.getDatasetId());
         _geneSurferPlugin->getAvgExprDataset() = pickedDataset;
     }
-    //qDebug() << "SettingsAction::fromVariantMap 1";  
     _singleCellModeAction.fromParentVariantMap(variantMap);
-    //qDebug() << "SettingsAction::fromVariantMap 2";
     _correlationModeAction.fromParentVariantMap(variantMap);
-    //qDebug() << "SettingsAction::fromVariantMap 3";
     _clusteringAction.fromParentVariantMap(variantMap);
-    //qDebug() << "SettingsAction::fromVariantMap 4";
     _enrichmentAction.fromParentVariantMap(variantMap);
-    //qDebug() << "SettingsAction::fromVariantMap 5";
     _positionAction.fromParentVariantMap(variantMap);  
     _pointPlotAction.fromParentVariantMap(variantMap); 
     _sectionAction.fromParentVariantMap(variantMap);
@@ -130,4 +125,3 @@ QVariantMap SettingsAction::toVariantMap() const
 
     return variantMap;
 }
-
